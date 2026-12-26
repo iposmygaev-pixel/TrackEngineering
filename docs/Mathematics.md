@@ -5,3 +5,4 @@
 - [Балансир](Mathematics/Lever.md)
 - [Статика](Mathematics/Statics.md)
 - [Устойчивость](Mathematics/Stability.md)
+- [Пружина на рычаге](Mathematics/Spring.md)

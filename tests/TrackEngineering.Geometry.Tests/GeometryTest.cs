@@ -1,22 +1,34 @@
 using Xunit;
 namespace TrackEngineering;
-public class GeometryTest{
-    Wheel W(double x,double r=.1)=>new(Guid.NewGuid(),Kind.Road,x,0,r);
-    [Fact] public void CirclePair(){
-        var s=Envelope.Wrap([W(0),W(1)]);
-        Assert.Equal(2,s.Length);Assert.Equal(2+Math.Tau*.1,s.Sum(a=>a.Length),12);
-        Assert.Equal(s[0].Arc.Start,s[^1].Next);
-        Assert.Equal(2.2+Math.Tau*.1,Envelope.Wrap([W(0),W(1.1)]).Sum(a=>a.Length),12);
+
+public class GeometryTest
+{
+    Wheel W(double x, double r = .1) => new(Guid.NewGuid(), Kind.Road, x, 0, r);
+    [Fact]
+    public void CirclePair()
+    {
+        var s = Envelope.Wrap([W(0), W(1)]);
+        Assert.Equal(2, s.Length);
+        Assert.Equal(2 + Math.Tau * .1, s.Sum(a => a.Length), 12);
+        Assert.Equal(s[0].Arc.Start, s[^1].Next);
+        Assert.Equal(2.2 + Math.Tau * .1, Envelope.Wrap([W(0), W(1.1)]).Sum(a => a.Length), 12);
     }
-    [Fact] public void Unequal(){
-        var s=Envelope.Wrap([W(0,.3),W(.5,.05),W(1)],.01);
-        Assert.Equal(2,s.Length);Assert.All(s,a=>Assert.Equal(Math.Sqrt(.96),a.Straight,12));
-        Assert.Equal(Math.Tau,s.Sum(a=>a.Arc.Sweep),12);
-        Assert.Single(Envelope.Wrap([W(0),W(0,.2)]));
+    [Fact]
+    public void Unequal()
+    {
+        var s = Envelope.Wrap([W(0, .3), W(.5, .05), W(1)], .01);
+        Assert.Equal(2, s.Length);
+        Assert.All(s, a => Assert.Equal(Math.Sqrt(.96), a.Straight, 12));
+        Assert.Equal(Math.Tau, s.Sum(a => a.Arc.Sweep), 12);
+        Assert.Single(Envelope.Wrap([W(0), W(0, .2)]));
     }
-    [Fact] public void Arm(){
-        var w=Model.Demo().Wheels[0];var a=Lever.From(w);
-        Assert.Equal(.15,a.Length,12);Assert.Equal(Math.PI/9,a.Angle,12);
-        Assert.Equal(w.Y,a.At(a.Angle).Y,12);
+    [Fact]
+    public void Arm()
+    {
+        var w = Model.Demo().Wheels[0];
+        var a = Lever.From(w);
+        Assert.Equal(.15, a.Length, 12);
+        Assert.Equal(Math.PI / 9, a.Angle, 12);
+        Assert.Equal(w.Y, a.At(a.Angle).Y, 12);
     }
 }
