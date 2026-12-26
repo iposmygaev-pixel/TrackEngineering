@@ -1,0 +1,4 @@
+# Границы проектов
+Core задаёт переходы единиц, Domain описывает входные записи SI. Geometry зависит от Domain, Calculations от Geometry. Optimization и Reporting используют Calculations. Infrastructure отвечает за JSON. Localization содержит выбор языка. App связывает их через Editor (MVVM, ObservableObject). Обработчики представления передают команды в Editor, снимки модели для истории заменяются целиком. Массивы следует считать неизменяемыми. CAD, CLI и API могут ссылаться на библиотеки без App.
+
+Для воспроизводимости закреплены стабильная линия Avalonia Desktop, Fluent и Headless 11.3.24 (MIT, net8.0), CommunityToolkit.Mvvm 8.4.2 (MIT, net8.0), Microsoft.NET.Test.Sdk 18.0.1 (MIT), xUnit 2.9.3 и адаптер 3.1.5 (Apache-2.0). Проверены индексы и nuspec NuGet прямых зависимостей. Совместимость с net10.0 проверяется сборкой. Перед распространением нужна ревизия лицензий транзитивных зависимостей.

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup>
+<ItemGroup>
+<ProjectReference Include="../../src/TrackEngineering.Localization/TrackEngineering.Localization.csproj" />
+<ProjectReference Include="../../src/TrackEngineering.Infrastructure/TrackEngineering.Infrastructure.csproj" />
+<ProjectReference Include="../../src/TrackEngineering.Optimization/TrackEngineering.Optimization.csproj" />
+<ProjectReference Include="../../src/TrackEngineering.Reporting/TrackEngineering.Reporting.csproj" />
+<PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+<PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+</ItemGroup>
+</Project>
