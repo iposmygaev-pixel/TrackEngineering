@@ -8,9 +8,10 @@ public class EditorTest{
     [Fact] public async Task Screen(){
         using var session=HeadlessUnitTestSession.StartNew(typeof(EditorTest));
         await session.Dispatch(()=>{
-            var w=new Workspace();w.Show();
+            var w=new Workspace();w.Show();w.CaptureRenderedFrame()?.Dispose();
             using var frame=w.CaptureRenderedFrame();Assert.NotNull(frame);
             if(Environment.GetEnvironmentVariable("TRACK_SCREEN") is {} path)frame.Save(path);
+            if(Environment.GetEnvironmentVariable("TRACK_DEMO") is {} demo)Projects.Save(demo,w.VM.Data);
             var wheel=w.VM.Data.Wheels[0];
             Point p=w.View.TranslatePoint(w.View.Screen(wheel.X,wheel.Y),w)!.Value;
             var end=p+new Vector(25,0);

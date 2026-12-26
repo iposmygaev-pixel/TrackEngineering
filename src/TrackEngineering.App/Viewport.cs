@@ -10,6 +10,7 @@ public partial class Viewport(Editor vm,Action<string> status):Control {
     Point start,pan;
     bool panning;
     Wheel? drag,preview;
+    public void PreviewArm(Wheel? w){preview=w;InvalidateVisual();}
     public bool Dark;
     public Point Screen(double x,double y)=>origin+new Vector(scale*x,-scale*y);
     Point World(Point p)=>new((p.X-origin.X)/scale,(origin.Y-p.Y)/scale);
@@ -50,7 +51,7 @@ public partial class Viewport(Editor vm,Action<string> status):Control {
         InvalidateVisual();
     }
     protected override void OnPointerReleased(PointerReleasedEventArgs e){
-        var w=preview;e.Pointer.Capture(null);
+        var w=drag==null?null:preview;e.Pointer.Capture(null);
         if(w!=null)try{vm.Change(w);}catch(Exception ex){status(ex.Message);}
     }
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e){drag=preview=null;panning=false;InvalidateVisual();}

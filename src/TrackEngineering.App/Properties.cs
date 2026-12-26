@@ -17,6 +17,7 @@ public partial class Workspace{
         Put(g,Label(name),0,0);Put(g,box,1,0);fields.Children.Add(g);
     }
     void Properties(){
+        View.PreviewArm(null);
         fields.Children.Clear();var d=VM.Data;
         fields.Children.Add(Label(T("Enter — применить значение","Enter to apply value")));
         if(VM.Current is {} w){
