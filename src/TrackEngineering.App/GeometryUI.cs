@@ -56,6 +56,10 @@ public partial class Workspace{
     }
     partial void BeltFields(){
         var d=VM.Data;var b=d.Belt;
+        var r=d.Requirements;
+        Field("K",r.Safety,x=>VM.Apply(d with{Requirements=r with{Safety=x}}),Unit.Ratio);
+        Field("α ↑, °",r.Up,x=>VM.Apply(d with{Requirements=r with{Up=x}}),Unit.Degree);
+        Field("α ↓, °",r.Down,x=>VM.Apply(d with{Requirements=r with{Down=x}}),Unit.Degree);
         void Set(Belt v)=>VM.Apply(d with{Belt=v});
         Field(T("Шаг","Pitch"),b.Pitch,x=>Set(b with{Pitch=x}));
         Field(T("Корд","Cord"),b.Cord,x=>Set(b with{Cord=x}));

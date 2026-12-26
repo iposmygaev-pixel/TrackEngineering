@@ -12,6 +12,12 @@ public class EditorTest{
             using var frame=w.CaptureRenderedFrame();Assert.NotNull(frame);
             if(Environment.GetEnvironmentVariable("TRACK_SCREEN") is {} path)frame.Save(path);
             if(Environment.GetEnvironmentVariable("TRACK_DEMO") is {} demo)Projects.Save(demo,w.VM.Data);
+            var tabs=Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.TabControl>().Single();tabs.SelectedIndex=4;
+            w.CaptureRenderedFrame()?.Dispose();
+            var button=Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.Button>().First(b=>b.Content as string=="Рассчитать");
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Assert.NotNull(w.View.Result);
+            using var solved=w.CaptureRenderedFrame();if(Environment.GetEnvironmentVariable("TRACK_SCREEN") is {} solvedPath)solved!.Save(solvedPath);
             var wheel=w.VM.Data.Wheels[0];
             Point p=w.View.TranslatePoint(w.View.Screen(wheel.X,wheel.Y),w)!.Value;
             var end=p+new Vector(25,0);

@@ -16,7 +16,7 @@ public partial class Workspace:Window {
     string T(string ru,string en)=>VM.Lang.T(ru,en);
     public Workspace(){
         Width=1360;Height=840;MinWidth=960;MinHeight=640;
-        if(OperatingSystem.IsWindows())FontFamily=new FontFamily("Segoe UI");
+        if(OperatingSystem.IsWindows())FontFamily=new FontFamily("Segoe UI");else if(OperatingSystem.IsLinux())FontFamily=new FontFamily("DejaVu Sans");
         DataContext=VM;View=new(VM,s=>status.Text=s){ClipToBounds=true};
         VM.PropertyChanged+=(_,_)=>Refresh();
         LayoutUI();
