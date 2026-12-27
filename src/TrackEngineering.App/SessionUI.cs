@@ -40,10 +40,7 @@ public partial class Workspace
             VM.Recover(path);
         else
             VM.Open(path);
-        check = design = trace = false;
-        View.SetPlane(Plane.Side);
-        VM.Refresh();
-        View.Fit();
+        ResetNavigation();
         if (!recovery)
             sessions?.Remember(path);
     }

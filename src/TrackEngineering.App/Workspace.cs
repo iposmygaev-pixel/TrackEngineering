@@ -35,8 +35,9 @@ public partial class Workspace : Window
         else if (OperatingSystem.IsLinux())
             FontFamily = new FontFamily("DejaVu Sans");
         DataContext = VM;
-        View = new(VM, s => status.Text = s)
+        View = new(VM, s => coordinates.Text = s)
         {
+            PivotSelected = w => Navigate(Section.Arm, w.Id, VM.Right),
             ClipToBounds = true,
             Focusable = true
         };
@@ -116,7 +117,7 @@ public partial class Workspace : Window
     void LayoutUI()
     {
         RequestedThemeVariant = View.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
-        var root = new DockPanel();
+        var root = new DockPanel { Background = Surface };
         var menu = new Menu();
         MenuItem Item(string title, Action fn)
         {
@@ -129,55 +130,15 @@ public partial class Workspace : Window
         if (sessions != null)
             Group(T("Сеанс", "Session"), Item(T("Недавние проекты…", "Recent projects…"), () => ShowFiles(false)), Item(T("Восстановление…", "Recovery…"), () => ShowFiles(true)));
         Group(T("Правка", "Edit"), Item(T("Отменить", "Undo"), () => VM.Undo()), Item(T("Повторить", "Redo"), () => VM.Undo(true)), Item(T("Выделить всё", "Select all"), SelectAll), Item(T("Копировать", "Copy"), VM.Copy), Item(T("Вставить +50 мм", "Paste +50 mm"), () => VM.Paste()), Item(T("Зеркальная копия", "Mirror copy"), () => VM.Paste(true)), Item(T("Удалить", "Delete"), VM.Delete));
-        Group(T("Вид", "View"), Item(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), Item(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), Item(T("Спереди", "Front"), () => View.SetPlane(Plane.Front)), Item(T("Дерево", "Tree"), () => Toggle(0)), Item(T("Свойства", "Properties"), () => Toggle(4)), Item(T("Результаты", "Results"), () => Toggle(-1)), Item(T("Сброс панелей", "Reset layout"), ResetPanels), Item(T("Тема", "Theme"), () => { View.Dark = !View.Dark; RequestedThemeVariant = View.Dark ? ThemeVariant.Dark : ThemeVariant.Light; View.InvalidateVisual(); }));
+        Group(T("Вид", "View"), Item(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), Item(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), Item(T("Спереди", "Front"), () => View.SetPlane(Plane.Front)), Item(T("Дерево", "Tree"), () => Toggle(0)), Item(T("Свойства", "Properties"), () => Toggle(4)), Item(T("Результаты", "Results"), () => Toggle(-1)), Item(T("Сброс панелей", "Reset layout"), ResetPanels), Item(T("Тема", "Theme"), SwitchTheme));
         Group(T("Слои", "Layers"), Item(T("Корпус", "Body"), () => { View.BodyVisible = !View.BodyVisible; View.InvalidateVisual(); }),
             Item(T("Массы", "Masses"), () => { View.ShowMasses = !View.ShowMasses; View.InvalidateVisual(); }),
             Item(T("Размеры", "Dimensions"), () => { View.ShowDimensions = !View.ShowDimensions; View.InvalidateVisual(); }),
             Item(T("Обвод", "Track"), () => { View.ShowTrack = !View.ShowTrack; View.InvalidateVisual(); }));
         Group("RU / EN", Item("Русский", () => Language(false)), Item("English", () => Language(true)));
-        DockPanel.SetDock(menu, Dock.Top);
-        root.Children.Add(menu);
-        var tabs = new TabControl { Height = 78 };
-        void Tab(string title, Control panel) => tabs.Items.Add(new TabItem { Header = title, FontSize = 15, Content = panel, Padding = new(12, 5) });
-        Tab(T("Главная", "Home"), Bar(B(T("Новый", "New"), () => NewProject(false)), B(T("Открыть", "Open"), () => Confirm(() => FileAction(false))), B(T("Сохранить", "Save"), () => FileAction(true)), B(T("↶  Отменить", "↶  Undo"), () => VM.Undo()), B(T("↷  Повторить", "↷  Redo"), () => VM.Undo(true)), B(T("Вписать", "Fit"), View.Fit), B(T("+ Каток", "+ Wheel"), () => Add(Kind.Road)), B(T("Балансир ±", "Arm ±"), ArmToggle)));
-        Tab(T("Компоновка", "Layout"), Bar(B(T("Сетка", "Grid"), () => { VM.Grid = !VM.Grid; View.InvalidateVisual(); }), B(T("Привязка 10 мм", "Snap 10 mm"), () => { VM.Snap = !VM.Snap; Refresh(); }), B(T("К точкам", "Object snap"), () => { VM.ObjectSnap = !VM.ObjectSnap; Refresh(); }), B(T("Удалить", "Delete"), VM.Delete), B(T("Копировать", "Copy"), VM.Copy), B(T("Вставить", "Paste"), () => VM.Paste()), B(T("Зеркальная копия", "Mirror copy"), () => VM.Paste(true))));
-        MoreTabs(Tab);
-        Tab(T("Борта и виды", "Sides and views"), Bar(
-            B(T("Разделить", "Split"), VM.SplitSides), B(T("Левый", "Left"), () => VM.SwitchSide(false)), B(T("Правый", "Right"), () => VM.SwitchSide(true)), B(T("Симметрия…", "Symmetry…"), ConfirmSymmetry),
-            B(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), B(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), B(T("Спереди", "Front"), () => View.SetPlane(Plane.Front))));
-        DrawingTab(Tab);
-        Tab(T("Данные", "Inputs"), Bar(B(T("Техническое задание…", "Design specification…"), ShowBrief), B(T("Загрузки", "Loads"), () => VM.Select([]))));
-        DockPanel.SetDock(tabs, Dock.Top);
-        root.Children.Add(tabs);
-        var footer = new DockPanel { Background = new SolidColorBrush(Color.Parse("#144776")), Height = 28 };
-        foreach (var t in new[] { info, status })
-        {
-            t.Foreground = Brushes.White;
-            t.Margin = new(10, 4);
-            footer.Children.Add(t);
-        }
-        DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.Add(footer);
-        main = new Grid { ColumnDefinitions = new("238,4,*,4,290"), RowDefinitions = new("*,4,164") };
-        void Pane(int x, int y, string title, Control content)
-        {
-            var p = new DockPanel { ClipToBounds = true };
-            var h = new Border { Background = new SolidColorBrush(Color.Parse("#2283a9c5")), Child = Label(title) };
-            DockPanel.SetDock(h, Dock.Top);
-            p.Children.Add(h);
-            p.Children.Add(content);
-            Put(main, p, x, y);
-        }
-        Pane(0, 0, T("МОДЕЛЬ", "MODEL"), tree);
-        Pane(4, 0, T("СВОЙСТВА   /   мм", "PROPERTIES   /   mm"), new ScrollViewer { Content = fields });
-        Put(main, View, 2, 0);
-        foreach (var i in new[] { 1, 3 })
-            Put(main, new GridSplitter { ResizeDirection = GridResizeDirection.Columns, Background = Brushes.SlateGray }, i, 0);
-        var split = new GridSplitter { ResizeDirection = GridResizeDirection.Rows, Background = Brushes.SlateGray };
-        Put(main, split, 0, 1);
-        Grid.SetColumnSpan(split, 5);
-        Pane(0, 2, T("РЕЗУЛЬТАТЫ    /    Диагностика", "RESULTS    /    Diagnostics"), new ScrollViewer { Content = output, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
-        Grid.SetColumnSpan(main.Children.Last(), 5);
+        BuildHeader(root, menu);
+        BuildRibbon(root);
+        BuildPanels(root);
         root.Children.Add(main);
         Content = root;
         Refresh();
@@ -185,34 +146,44 @@ public partial class Workspace : Window
     partial void MoreTabs(Action<string, Control> tab);
     public void Language(bool en)
     {
+        var tab = ribbon.SelectedIndex;
+        var widths = main.ColumnDefinitions.Select(d => d.Width).ToArray();
+        var heights = main.RowDefinitions.Select(d => d.Height).ToArray();
         VM.Lang.English = en;
         foreach (var p in main.Children.OfType<DockPanel>())
         {
-            foreach (var s in p.Children.OfType<ScrollViewer>())
-                s.Content = null;
+            foreach (var scroller in p.Children.OfType<ScrollViewer>())
+                scroller.Content = null;
             p.Children.Clear();
         }
         main.Children.Clear();
         ((DockPanel)status.Parent!).Children.Clear();
+        ((DockPanel)fileTitle.Parent!).Children.Clear();
+        Content = null;
         LayoutUI();
+        for (int i = 0; i < widths.Length; i++)
+            main.ColumnDefinitions[i].Width = widths[i];
+        for (int i = 0; i < heights.Length; i++)
+            main.RowDefinitions[i].Height = heights[i];
+        ribbon.SelectedIndex = tab;
     }
     void Toggle(int i)
     {
         if (i < 0)
         {
             var r = main.RowDefinitions[2];
-            r.Height = new(r.Height.Value == 0 ? 164 : 0);
+            r.Height = new(r.Height.Value == 0 ? 136 : 0);
         }
         else
         {
             var d = main.ColumnDefinitions[i];
-            d.Width = new(d.Width.Value == 0 ? (i == 0 ? 225 : 285) : 0);
+            d.Width = new(d.Width.Value == 0 ? (i == 0 ? 260 : 302) : 0);
         }
     }
     void ResetPanels()
     {
-        main.ColumnDefinitions = new("238,4,*,4,290");
-        main.RowDefinitions = new("*,4,164");
+        main.ColumnDefinitions = new("260,4,*,4,302");
+        main.RowDefinitions = new("*,4,136");
     }
     void Add(Kind kind)
     {
@@ -246,53 +217,24 @@ public partial class Workspace : Window
     void Refresh()
     {
         var d = VM.Data;
-        var m = MassProperties.Centre(d.Masses);
+
         Title = "TrackEngineering   /   " + (VM.Path == null ? (VM.IsDemo ? "Demo" : T("Без имени", "Untitled")) : System.IO.Path.GetFileName(VM.Path)) + (VM.Dirty ? " *" : "");
         var sideName = d.RightWheels == null ? T("Оба борта", "Both sides") : VM.Right ? T("Правый", "Right") : T("Левый", "Left");
-        info.Text = sideName + "   |   mm" + (VM.Snap ? "   •   10 mm" : "") + (VM.ObjectSnap ? T("   •   точки", "   •   snap") : "");
-        status.Text = VM.Adding == null ? T("Готово", "Ready") : T("Укажите центр на чертеже • ПКМ для отмены", "Click centre • right click to cancel");
+        info.Text = sideName + "   |   " + Mm + (VM.Snap ? "   •   10 " + Mm : "") + (VM.ObjectSnap ? T("   •   точки", "   •   snap") : "");
+        status.Text = VM.Adding == null ? T("Выбор   ·   Колесо — масштаб   ·   Alt + ЛКМ — панорама", "Select   ·   Wheel to zoom   ·   Alt + drag to pan") : T("Укажите центр на чертеже • ПКМ для отмены", "Click centre • right click to cancel");
         if (VM.PlacingPivot)
             status.Text = T("Укажите неподвижную ось балансира • Esc для отмены", "Click the arm pivot • Esc to cancel");
         if (VM.Tool != DraftTool.None)
             status.Text = ToolHint();
-        tree.Items.Clear();
-        TreeViewItem Node(string text, Guid? id = null, bool? right = null)
-        {
-            var n = new TreeViewItem { Header = text, IsExpanded = true, FontSize = 13 };
-            if (id.HasValue && VM.Selected.Contains(id.Value))
-                n.FontWeight = FontWeight.Bold;
-            n.Tapped += (_, e) => { e.Handled = true; VM.SwitchSide(right ?? VM.Right, id); };
-            return n;
-        }
-        var root = Node(T("Проект", "Project"));
-        tree.Items.Add(root);
-        var briefNode = new TreeViewItem { Header = T("Техническое задание", "Specification"), FontSize = 13 };
-        briefNode.Tapped += (_, e) => { e.Handled = true; ShowBrief(); };
-        root.Items.Add(briefNode);
-        root.Items.Add(Node(T("Корпус и массы", "Body and masses")));
-        void AddSide(string name, Wheel[] wheels, bool right)
-        {
-            var side = Node(name, null, right);
-            root.Items.Add(side);
-            foreach (var (index, w) in wheels.Select((item, index) => (index, item)))
-            {
-                var n = Node($"{index + 1:00}   {VM.Lang.WheelName((int)w.Kind)}", w.Id, right);
-                side.Items.Add(n);
-                if (w.Pivot != null)
-                    n.Items.Add(Node(T("Балансир", "Arm"), w.Id, right));
-            }
-        }
-        AddSide(d.RightWheels == null ? T("Оба борта", "Both sides") : T("Левый борт", "Left side"), d.Wheels, false);
-        if (d.RightWheels != null)
-            AddSide(T("Правый борт", "Right side"), d.RightWheels, true);
-        output.Children.Clear();
-        output.Children.Add(Label($"Σ m   {m.Kg:F2} kg       |       Xc   {m.X * 1000:F3} mm       Yc   {m.Y * 1000:F3} mm       Zc   {m.Z * 1000:F3} mm"));
-        if (d.Wheels.Length == 0 && d.RightWheels == null)
-            output.Children.Add(Label(T("Добавьте каток на вкладке «Главная», затем задайте точные размеры в свойствах.", "Use + Wheel on Home, then enter exact dimensions in Properties.")));
-        DimensionResults();
-        Results();
+        fileTitle.Text = (VM.Path == null ? (VM.IsDemo ? T("Демопроект", "Demo project") : T("Без имени", "Untitled")) : System.IO.Path.GetFileName(VM.Path)) + (VM.Dirty ? "  •" : "");
+        ResolveSection();
+        View.ShowArmPath = onArm;
+        BuildTree();
+        RenderOutput();
         Properties();
+        foreach (var update in updateTools)
+            update();
         View.InvalidateVisual();
     }
-    partial void Results();
+
 }

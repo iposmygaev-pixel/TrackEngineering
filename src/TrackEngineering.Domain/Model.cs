@@ -35,9 +35,12 @@ public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Require
 
     public static Model Demo()
     {
+        // +X points aft. The vector from the fixed pivot to the wheel slopes down.
+        const double armLength = .15, wheelY = .136, theta = -Math.PI / 9;
         var wheels = new List<Wheel>();
         foreach (var (x, k) in new[] { (0d, 80), (.333333333, 60), (.666666667, 60), (1d, 80) })
-            wheels.Add(new(Guid.NewGuid(), Kind.Road, x, .136, .12, k * 1000, Pivot: new(x - .15 * Math.Cos(Math.PI / 9), .136 - .15 * Math.Sin(Math.PI / 9))));
+            wheels.Add(new(Guid.NewGuid(), Kind.Road, x, wheelY, .12, k * 1000,
+                Pivot: new(x - armLength * Math.Cos(theta), wheelY - armLength * Math.Sin(theta), -2 * Math.PI / 9, 0)));
         wheels.Add(new(Guid.NewGuid(), Kind.Drive, -.2, .31, .08));
         wheels.Add(new(Guid.NewGuid(), Kind.Idler, 1.2, .31, .095));
         wheels.Add(new(Guid.NewGuid(), Kind.Return, .5, .34, .05));

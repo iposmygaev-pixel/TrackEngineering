@@ -15,6 +15,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     IPointer? captured;
     Wheel[]? group;
     Plane plane;
+    public Plane CurrentPlane => plane;
     public void Cancel()
     {
         captured?.Capture(null);
@@ -41,6 +42,14 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         preview = w;
         InvalidateVisual();
     }
+    internal Action<Wheel>? PivotSelected
+    {
+        get; set;
+    }
+    internal bool ShowArmPath
+    {
+        get; set;
+    }
     public bool Dark;
     public Point Screen(double x, double y) => origin + new Vector(scale * x, -scale * y);
     Point World(Point p) => new((p.X - origin.X) / scale, (origin.Y - p.Y) / scale);
@@ -48,10 +57,11 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     {
         var b = vm.Data.Body;
         var ws = vm.Wheels;
-        var x0 = ws.Select(w => w.X - w.Radius).Append(b.X).Concat(vm.Data.Masses.Select(m => m.X)).Min();
-        var x1 = ws.Select(w => w.X + w.Radius).Append(b.X + b.Length).Concat(vm.Data.Masses.Select(m => m.X)).Max();
-        var y0 = ws.Select(w => w.Y - w.Radius).Append(0).Concat(vm.Data.Masses.Select(m => m.Y)).Min();
-        var y1 = ws.Select(w => w.Y + w.Radius).Append(b.Height + b.Clearance).Concat(vm.Data.Masses.Select(m => m.Y)).Max();
+        var joints = ws.Where(w => w.Pivot != null).Select(w => w.Pivot!).ToArray();
+        var x0 = ws.Select(w => w.X - w.Radius).Append(b.X).Concat(joints.Select(p => p.X)).Concat(vm.Data.Masses.Select(m => m.X)).Min();
+        var x1 = ws.Select(w => w.X + w.Radius).Append(b.X + b.Length).Concat(joints.Select(p => p.X)).Concat(vm.Data.Masses.Select(m => m.X)).Max();
+        var y0 = ws.Select(w => w.Y - w.Radius).Append(0).Concat(joints.Select(p => p.Y)).Concat(vm.Data.Masses.Select(m => m.Y)).Min();
+        var y1 = ws.Select(w => w.Y + w.Radius).Append(b.Height + b.Clearance).Concat(joints.Select(p => p.Y)).Concat(vm.Data.Masses.Select(m => m.Y)).Max();
         if (plane != Plane.Side)
         {
             var extents = Projection.Bounds(vm.Data, plane);
@@ -59,6 +69,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         }
         scale = Math.Clamp(Math.Min((Bounds.Width - 90) / (x1 - x0), (Bounds.Height - 120) / (y1 - y0)), 1, 100000);
         origin = new((Bounds.Width - scale * (x0 + x1)) / 2, (Bounds.Height + scale * (y0 + y1)) / 2);
+        Info(new Point(Bounds.Width / 2, Bounds.Height / 2), false);
         InvalidateVisual();
     }
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -76,7 +87,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         Info(p);
         e.Handled = true;
     }
-    void Info(Point p)
+    void Info(Point p, bool pointer = true)
     {
         var a = World(p);
         if (plane == Plane.Side)
@@ -87,7 +98,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             Plane.Front => "ZY",
             _ => "XZ"
         };
-        status($"{axes[0]}   {a.X * 1000:F1}     {axes[1]}   {a.Y * 1000:F1}    mm      |      {scale:F0} px/m");
+        string coord = pointer ? $"{axes[0]}   {a.X * 1000:F1}     {axes[1]}   {a.Y * 1000:F1}    " + vm.Lang.T("мм", "mm") + "     |     " : "";
+        status(coord + $"{scale:F0} " + vm.Lang.T("пикс/м", "px/m"));
     }
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -144,11 +156,22 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 var point = Snap(World(start));
                 vm.Change(target with
                 {
-                    Pivot = new(point.X, point.Y)
+                    Pivot = Lever.Place(target, point.X, point.Y)
                 });
+                PivotSelected?.Invoke(target);
                 return;
             }
             additive = (e.KeyModifiers & (KeyModifiers.Meta | KeyModifiers.Control)) != 0;
+            if (!additive && PivotSelected != null)
+            {
+                var joint = vm.Wheels.FirstOrDefault(w => w.Pivot is { } pivot &&
+                    ((Vector)(Screen(pivot.X, pivot.Y) - start)).Length <= Math.Min(10, scale * Lever.From(w).Length * .45));
+                if (joint != null)
+                {
+                    PivotSelected(joint);
+                    return;
+                }
+            }
             var hit = vm.Wheels.Where(w => Distance(w) <= scale * w.Radius + 4).MinBy(Distance);
             double Distance(Wheel w) => ((Vector)(Screen(w.X, w.Y) - start)).Length;
             if (hit == null)
@@ -251,12 +274,24 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     static SolidColorBrush ColorOf(string hex) => new(Color.Parse(hex));
     public override void Render(DrawingContext c)
     {
-        var ink = ColorOf(Dark ? "#bed3e5" : "#405970");
+        var ink = ColorOf(Dark ? "#bfd2e3" : "#354F67");
+        var copper = ColorOf(Dark ? "#FFB565" : "#B8520B");
+        var rim = ColorOf(Dark ? "#41566B" : "#CDDBE6");
+        var fill = ColorOf(Dark ? "#2D3C4B" : "#F3F7FA");
+        var screenBlue = ColorOf(Dark ? "#143F61" : "#D7ECFF");
+        var typeface = OperatingSystem.IsLinux() ? new Typeface("DejaVu Sans") : Typeface.Default;
         var accent = ColorOf(Dark ? "#53bcff" : "#0073c5");
         var light = ColorOf(Dark ? "#202a34" : "#fbfcfe");
         c.FillRectangle(light, new Rect(Bounds.Size));
         void Line(Point p, Point q, IBrush brush, double t = 1) => c.DrawLine(new Pen(brush, t), p, q);
-        void Text(Point p, string s, IBrush brush) => c.DrawText(new FormattedText(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, brush), p);
+        void Text(Point p, string s, IBrush brush) => c.DrawText(new FormattedText(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, brush), p);
+        void Tag(Point center, string value, IBrush brush)
+        {
+            var text = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, brush);
+            var p = center - new Vector(text.Width / 2, text.Height / 2);
+            c.FillRectangle(light, new Rect(p.X - 4, p.Y - 2, text.Width + 8, text.Height + 4));
+            c.DrawText(text, p);
+        }
         if (vm.Grid)
         {
             double step = scale * .05;
@@ -264,18 +299,25 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 step *= 2;
             while (step > 65)
                 step /= 2;
-            var grid = ColorOf(Dark ? "#2c3845" : "#e6ecf2");
+            var grid = ColorOf(Dark ? "#2c3845" : "#EBF0F6");
+            var major = ColorOf(Dark ? "#354454" : "#DCE5ED");
             var gridZero = plane == Plane.Side ? Pixel(vm.Data.Datum) : origin;
             for (double x = gridZero.X % step; x < Bounds.Width; x += step)
                 Line(new(x, 0), new(x, Bounds.Height), grid);
+            for (double x = gridZero.X % (step * 5); x < Bounds.Width; x += step * 5)
+                Line(new(x, 0), new(x, Bounds.Height), major);
             for (double y = gridZero.Y % step; y < Bounds.Height; y += step)
                 Line(new(0, y), new(Bounds.Width, y), grid);
+            for (double y = gridZero.Y % (step * 5); y < Bounds.Height; y += step * 5)
+                Line(new(0, y), new(Bounds.Width, y), major);
         }
         if (plane != Plane.Side)
         {
             DrawProjection(c, ink, accent);
             return;
         }
+        for (double x = 0; x < Bounds.Width; x += 12)
+            Line(new(x, origin.Y + 8), new(x + 8, origin.Y), rim);
         Line(new(0, origin.Y), new(Bounds.Width, origin.Y), ink, 1.5);
         if (BodyVisible)
             DrawBody(c, ink);
@@ -284,14 +326,39 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         {
             var p = Screen(w.X, w.Y);
             var selected = vm.Selected.Contains(w.Id);
-            var pen = new Pen(selected ? accent : ink, selected ? 3 : 1.6);
-            c.DrawEllipse(light, pen, p, w.Radius * scale, w.Radius * scale);
-            c.DrawEllipse(null, new Pen(ink), p, w.Radius * scale * .78, w.Radius * scale * .78);
+            var edge = selected ? accent : ink;
+            var radius = w.Radius * scale;
+            var hub = Math.Clamp(radius * .18, 3, 10);
+            c.DrawEllipse(selected ? screenBlue : rim, new Pen(edge, selected ? 2.7 : 1.6), p, radius, radius);
+            c.DrawEllipse(selected ? screenBlue : fill, new Pen(edge, 1), p, radius * .81, radius * .81);
+            if (radius > 34)
+                c.DrawEllipse(null, new Pen(selected ? accent : rim, 1), p, radius * .69, radius * .69);
+            c.DrawEllipse(light, new Pen(edge, 1.5), p, hub, hub);
+            c.DrawEllipse(edge, null, p, hub * .46, hub * .46);
+            if (w.Kind == Kind.Road && radius > 31)
+            {
+                var offset = ShowArmPath && selected && w.Pivot is { } joint
+                    ? new Vector((w.X >= joint.X ? 1 : -1) * radius * .36, radius * .34)
+                    : new Vector(0, radius * .45);
+                Text(p + offset - new Vector(8, 7), $"{Array.IndexOf(ws, w) + 1:00}", edge);
+            }
+        }
+        // Arms lie in a separate lateral plane. Draw the visible joints over the wheels.
+        foreach (var w in ws)
+        {
             if (w.Pivot is { } pivot)
             {
+                var p = Screen(w.X, w.Y);
                 var a = Screen(pivot.X, pivot.Y);
-                Line(a, p, ink, 7);
-                c.DrawEllipse(light, pen, a, 5, 5);
+                var selected = vm.Selected.Contains(w.Id);
+                var width = Math.Clamp(w.Radius * scale * .17, 4, 10);
+                var arm = selected ? copper : ink;
+                Line(a, p, arm, width);
+                Line(a, p, selected ? ColorOf("#FFAD56") : ColorOf(Dark ? "#829FB3" : "#7F99AF"), width * .56);
+                c.DrawEllipse(light, new Pen(ink, 2), p, width * .72, width * .72);
+                c.DrawEllipse(ink, null, p, width * .34, width * .34);
+                c.DrawEllipse(light, new Pen(copper, 2), a, width * .84, width * .84);
+                c.DrawEllipse(copper, null, a, width * .44, width * .44);
                 if (w.Spring is { } coil)
                 {
                     var l = Lever.From(w);
@@ -309,9 +376,6 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                     c.DrawEllipse(accent, null, top, 4, 4);
                 }
             }
-            c.DrawEllipse(selected ? accent : ink, null, p, 5, 5);
-            if (w.Kind == Kind.Road)
-                Text(p + new Vector(-10, 10), $"{Array.IndexOf(ws, w) + 1:00}", ink);
         }
         var road = ws.Where(w => w.Kind == Kind.Road).OrderBy(w => w.X).ToArray();
         if (ShowDimensions && road.Length > 1)
@@ -321,7 +385,9 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             Line(a, z, accent);
             foreach (var p in new[] { a, z })
                 Line(p - new Vector(0, 25), p + new Vector(0, 6), accent);
-            Text(a + new Vector((z.X - a.X) / 2 - 25, 3), $"{(z.X - a.X) * 1000 / scale:F1} mm", accent);
+            foreach (var p in new[] { a, z })
+                Line(p - new Vector(4, -4), p + new Vector(4, -4), accent, 1.6);
+            Tag(a + new Vector((z.X - a.X) / 2, 0), $"{(z.X - a.X) * 1000 / scale:F1} " + vm.Lang.T("мм", "mm"), accent);
         }
         if (ShowMasses)
         {
@@ -333,16 +399,39 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 var centre = Screen(part.X, part.Y);
                 c.DrawEllipse(light, new Pen(ink), centre, 4, 4);
                 if (Result == null && (part.X != m.X || part.Y != m.Y))
-                    Text(centre + new Vector(8, -20), $"m{i + 1}   {part.Kg:G5} kg", ink);
+                {
+                    int direction = i % 2 == 0 ? -1 : 1;
+                    var elbow = centre + new Vector(direction * 19, -15);
+                    Line(centre + new Vector(3 * direction, -3), elbow, ink);
+                    Line(elbow, elbow + new Vector(10 * direction, 0), ink);
+                    Tag(elbow + new Vector(53 * direction, 0), $"m{i + 1}   {part.Kg:G5} " + vm.Lang.T("кг", "kg"), ink);
+                }
             }
             var g = Screen(m.X, m.Y);
             var orange = ColorOf("#df7024");
             c.DrawEllipse(light, new Pen(orange, 2), g, 8, 8);
             Line(g - new Vector(13, 0), g + new Vector(13, 0), orange, 2);
             Line(g - new Vector(0, 13), g + new Vector(0, 13), orange, 2);
-            Text(g + new Vector(15, -18), $"{vm.Lang.T("ЦМ", "CG")}   {m.Kg:G5} kg", ink);
+            Tag(g + new Vector(59, -5), vm.Lang.T("ЦМ", "CG") + $"   {m.Kg:G5} " + vm.Lang.T("кг", "kg"), ink);
         }
-        Text(new(14, 12), vm.Lang.T("ВИД СБОКУ    /    X–Y", "SIDE VIEW    /    X–Y"), ink);
+        Tag(new(79, 20), vm.Lang.T("ВИД СБОКУ   /   X–Y", "SIDE VIEW   /   X–Y"), ink);
+        if (Bounds.Width > 545 && ws.Any(w => w.Pivot != null))
+        {
+            var key = new Point(Bounds.Width - 149, 20);
+            c.DrawEllipse(light, new Pen(copper, 2), key, 6, 6);
+            c.DrawEllipse(copper, null, key, 3, 3);
+            Tag(key + new Vector(78, 0), vm.Lang.T("Ось балансира", "Fixed arm pivot"), ink);
+        }
+        var mark = new Point(24, Bounds.Height - 23);
+        Line(mark, mark + new Vector(25, 0), accent, 1.5);
+        Line(mark, mark - new Vector(0, 25), ink, 1.5);
+        foreach (var i in new[] { -3, 3 })
+        {
+            Line(mark + new Vector(25, 0), mark + new Vector(19, i), accent, 1.5);
+            Line(mark - new Vector(0, 25), mark + new Vector(i, -19), ink, 1.5);
+        }
+        Text(mark + new Vector(29, -7), "X", accent);
+        Text(mark - new Vector(4, 42), "Y", ink);
         Extra(c, ws);
         DrawDimensions(c, accent, light, ws);
         if (marquee is { } rect)

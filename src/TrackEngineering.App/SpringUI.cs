@@ -21,7 +21,7 @@ public partial class Workspace
         Field("r", s.Distance, x => Set(s with { Distance = x }));
         Field("l₀", s.Free, x => Set(s with { Free = x }));
         Field("l min", s.Minimum, x => Set(s with { Minimum = x }));
-        Field("ks, N/mm", s.Rate, x => Set(s with { Rate = x }), Unit.NewtonPerMm);
+        Field("ks", s.Rate, x => Set(s with { Rate = x }), Unit.NewtonPerMm);
         try
         {
             var a = Spring.At(lever, s, lever.Angle);

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup>
 <ItemGroup>
+<EmbeddedResource Include="Assets/engineering.svg" LogicalName="TrackEngineering.Icons" />
 <ProjectReference Include="../../src/TrackEngineering.Localization/TrackEngineering.Localization.csproj" />
 <ProjectReference Include="../../src/TrackEngineering.Infrastructure/TrackEngineering.Infrastructure.csproj" />
 <ProjectReference Include="../../src/TrackEngineering.Optimization/TrackEngineering.Optimization.csproj" />

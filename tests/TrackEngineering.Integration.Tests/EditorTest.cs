@@ -19,10 +19,42 @@ public class EditorTest
             using var frame = w.CaptureRenderedFrame();
             Assert.NotNull(frame);
             if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } path)
+            {
                 frame.Save(path);
+                frame.Save(Path.Combine(Path.GetDirectoryName(path)!, "homeui.png"));
+            }
             if (Environment.GetEnvironmentVariable("TRACK_DEMO") is { } demo)
                 Projects.Save(demo, w.VM.Data);
             var tabs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.TabControl>().Single();
+            void Snapshot(string name)
+            {
+                using var captured = w.CaptureRenderedFrame();
+                if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } location)
+                    captured!.Save(Path.Combine(Path.GetDirectoryName(location)!, name + ".png"));
+            }
+            void Tap(Avalonia.Controls.Control control)
+            {
+                var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), w)!.Value;
+                w.MouseDown(point, MouseButton.Left);
+                w.MouseUp(point, MouseButton.Left);
+                w.CaptureRenderedFrame()?.Dispose();
+            }
+            IEnumerable<T> Find<T>() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<T>();
+            var initial = w.VM.Data;
+            var pivot = initial.Wheels[1].Pivot!;
+            var joint = w.View.TranslatePoint(w.View.Screen(pivot.X, pivot.Y), w)!.Value;
+            w.MouseDown(joint, MouseButton.Left);
+            w.MouseUp(joint, MouseButton.Left);
+            Snapshot("arm");
+            Assert.Equal(initial.Wheels[1], w.VM.Current);
+            Assert.Contains(Find<Avalonia.Controls.TextBlock>(), label => label.Text == "Неподвижная ось");
+            Tap(Find<Avalonia.Controls.TextBlock>().First(t => t.Text == "Массы и центр масс"));
+            Assert.Null(w.VM.Current);
+            Tap(Find<Avalonia.Controls.TextBlock>().First(t => t.Text == "01   Опорный каток"));
+            Assert.Equal(initial.Wheels[0], w.VM.Current);
+            Tap(Find<Avalonia.Controls.Button>().First(b => b.Content as string == "Балансир"));
+            Assert.Same(initial, w.VM.Data);
+            Assert.Contains(Find<Avalonia.Controls.TextBlock>(), label => label.Text == "Неподвижная ось");
             tabs.SelectedIndex = 4;
             w.CaptureRenderedFrame()?.Dispose();
             var button = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.Button>().First(b => b.Content as string == "Рассчитать");
@@ -43,6 +75,9 @@ public class EditorTest
             w.Language(true);
             w.CaptureRenderedFrame()?.Dispose();
             Assert.True(w.VM.Lang.English);
+            Tap(Find<Avalonia.Controls.Button>().First(b => b.Content as string == "Switch theme"));
+            Assert.True(w.View.Dark);
+            Snapshot("dark");
             w.Language(false);
             w.CaptureRenderedFrame()?.Dispose();
             w.Close();
@@ -68,7 +103,7 @@ public class EditorTest
             Command("+ Каток");
             Click(.3, .116);
             Assert.Single(vm.Wheels);
-            Command("Балансир ±");
+            Command("Балансир");
             Click(.15, .116);
             Assert.NotNull(vm.Current!.Pivot);
             Assert.InRange(Lever.From(vm.Current).Length, .145, .155);

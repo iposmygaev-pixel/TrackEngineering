@@ -157,7 +157,14 @@ public partial class Editor : ObservableObject
             throw new InvalidOperationException(Lang.T("Снимите фиксацию перед удалением", "Unlock before deleting"));
         Replace(Wheels.Where(w => !selection.Contains(w.Id)).ToArray());
     }
-    public void Copy() => clipboard = Wheels.Where(w => selection.Contains(w.Id)).ToArray();
+    public bool CanUndo => undo.Count > 0;
+    public bool CanRedo => redo.Count > 0;
+    public bool CanPaste => clipboard.Length > 0;
+    public void Copy()
+    {
+        clipboard = Wheels.Where(w => selection.Contains(w.Id)).ToArray();
+        Refresh();
+    }
     public void Paste(bool mirror = false)
     {
         var original = mirror ? Wheels.Where(w => selection.Contains(w.Id)).ToArray() : clipboard;

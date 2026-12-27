@@ -26,8 +26,8 @@ public partial class Viewport
                 if (vm.Data.Outline is { } outline)
                     candidates.AddRange(outline.Select(v => new Anchor(AnchorKind.Vertex, v.Id)));
                 else
-                for (int i = 0; i < 4; i++)
-                    candidates.Add(new(AnchorKind.Corner, Corner: i));
+                    for (int i = 0; i < 4; i++)
+                        candidates.Add(new(AnchorKind.Corner, Corner: i));
             }
             double Distance(Anchor a) => ((Vector)(Pixel(a.Resolve(vm.Data)!.Value) - screen)).Length;
             if (candidates.MinBy(Distance) is { } best && Distance(best) <= 10)
@@ -147,15 +147,15 @@ public partial class Workspace
     void DrawingTab(Action<string, Control> tab)
     {
         tab(T("Чертёж", "Drawing"), Bar(
-            B(T("Контур", "Outline"), () => StartDrawing(DraftTool.Outline)),
-            B(T("Замкнуть", "Close loop"), VM.CloseOutline),
-            B(T("Вершины", "Vertices"), () => StartDrawing(DraftTool.EditOutline)),
-            B(T("Прямоугольник", "Rectangle"), () => VM.SetOutline(null)),
-            B(T("Расстояние", "Distance"), () => StartDrawing(DraftTool.Distance)),
-            B(T("Угол", "Angle"), () => StartDrawing(DraftTool.Angle)),
-            B(T("Начало XY", "Set XY zero"), () => StartDrawing(DraftTool.Datum)),
-            B(T("Сброс XY", "Reset XY"), () => VM.Apply(VM.Data with { Datum = default })),
-            B(T("Завершить", "Done"), () => { VM.CancelTool(); VM.Refresh(); })));
+            Tool("outline", T("Контур", "Outline"), () => StartDrawing(DraftTool.Outline), active: () => VM.Tool == DraftTool.Outline),
+            Tool("check", T("Замкнуть", "Close loop"), VM.CloseOutline, enabled: () => VM.Tool == DraftTool.Outline && VM.Pending.Count >= 3),
+            Tool("vertices", T("Вершины", "Vertices"), () => StartDrawing(DraftTool.EditOutline), active: () => VM.Tool == DraftTool.EditOutline),
+            Tool("rect", T("Прямоугольник", "Rectangle"), () => VM.SetOutline(null), enabled: () => VM.Data.Outline != null), Divide(),
+            Tool("distance", T("Расстояние", "Distance"), () => StartDrawing(DraftTool.Distance), active: () => VM.Tool == DraftTool.Distance),
+            Tool("angle", T("Угол", "Angle"), () => StartDrawing(DraftTool.Angle), active: () => VM.Tool == DraftTool.Angle),
+            Tool("origin", T("Начало XY", "Set XY zero"), () => StartDrawing(DraftTool.Datum), active: () => VM.Tool == DraftTool.Datum),
+            Tool("undo", T("Сброс XY", "Reset XY"), () => VM.Apply(VM.Data with { Datum = default }), enabled: () => VM.Data.Datum != default),
+            Tool("check", T("Завершить", "Done"), CancelCommand, "Esc", enabled: () => HasTool)));
     }
     string ToolHint() => VM.Tool switch
     {

@@ -14,32 +14,35 @@ public partial class Viewport
         var belt = new Pen(ColorOf("#50387882"), Math.Max(1, b.Thickness * scale));
         var pen = new Pen(stroke, 1.6);
         if (ShowTrack)
-        foreach (var s in Envelope.Wrap(wheels, b.Cord))
-        {
-            var a = s.Arc;
-            var geo = new StreamGeometry();
-            using (var g = geo.Open())
+            foreach (var s in Envelope.Wrap(wheels, b.Cord))
             {
-                g.BeginFigure(P(a.Start), false);
-                g.ArcTo(P(a.At((a.From + a.To) / 2)), new Size(scale * a.Radius, scale * a.Radius), 0, false, SweepDirection.CounterClockwise);
-                g.ArcTo(P(a.End), new Size(scale * a.Radius, scale * a.Radius), 0, false, SweepDirection.CounterClockwise);
-                g.LineTo(P(s.Next));
-                g.EndFigure(false);
+                var a = s.Arc;
+                var geo = new StreamGeometry();
+                using (var g = geo.Open())
+                {
+                    g.BeginFigure(P(a.Start), false);
+                    g.ArcTo(P(a.At((a.From + a.To) / 2)), new Size(scale * a.Radius, scale * a.Radius), 0, false, SweepDirection.CounterClockwise);
+                    g.ArcTo(P(a.End), new Size(scale * a.Radius, scale * a.Radius), 0, false, SweepDirection.CounterClockwise);
+                    g.LineTo(P(s.Next));
+                    g.EndFigure(false);
+                }
+                if (b.Thickness > 0 && b.Thickness == 2 * b.Cord)
+                    c.DrawGeometry(null, belt, geo);
+                c.DrawGeometry(null, pen, geo);
+                c.DrawEllipse(stroke, null, P(a.Start), 3, 3);
+                c.DrawEllipse(stroke, null, P(a.End), 3, 3);
             }
-            if (b.Thickness > 0 && b.Thickness == 2 * b.Cord)
-                c.DrawGeometry(null, belt, geo);
-            c.DrawGeometry(null, pen, geo);
-            c.DrawEllipse(stroke, null, P(a.Start), 3, 3);
-            c.DrawEllipse(stroke, null, P(a.End), 3, 3);
-        }
-        if (vm.Current is { Pivot: not null } w)
+        if (vm.Current is { Pivot: not null } w && ShowArmPath)
         {
             var l = Lever.From(w);
+            Point A(int j) => P(l.At(l.Axis.Min + (l.Axis.Max - l.Axis.Min) * j / 32));
+            var center = preview == null ? Screen(w.X, w.Y) : Screen(preview.X, preview.Y);
+            var pathPen = new Pen(ColorOf(Dark ? "#FFB565" : "#B8520B"), 1.5);
             for (int i = 0; i < 32; i++)
-            {
-                Point A(int j) => P(l.At(l.Axis.Min + (l.Axis.Max - l.Axis.Min) * j / 32));
-                c.DrawLine(new Pen(Brushes.DarkOrange, 1.5), A(i), A(i + 1));
-            }
+                if (((Vector)(A(i) - center)).Length > 8)
+                    c.DrawLine(pathPen, A(i), A(i + 1));
+            foreach (int i in new[] { 0, 32 })
+                c.DrawEllipse(null, pathPen, A(i), 3, 3);
         }
         Forces(c);
     }
@@ -49,7 +52,12 @@ public partial class Workspace
 {
     partial void MoreTabs(Action<string, Control> tab)
     {
-        tab(T("Гусеница", "Track"), Bar(B(T("+ Ведущее", "+ Drive"), () => Add(Kind.Drive)), B(T("+ Направляющее", "+ Idler"), () => Add(Kind.Idler)), B(T("+ Поддерживающий", "+ Return"), () => Add(Kind.Return)), B(T("Параметры", "Parameters"), () => { VM.Select([]); })));
+        tab(T("Гусеница", "Track"), Bar(
+            Tool("drive", T("Ведущее", "Drive"), () => Add(Kind.Drive), active: () => VM.Adding == Kind.Drive),
+            Tool("idler", T("Направляющее", "Idler"), () => Add(Kind.Idler), active: () => VM.Adding == Kind.Idler),
+            Tool("return", T("Поддерживающий", "Return roller"), () => Add(Kind.Return), active: () => VM.Adding == Kind.Return), Divide(),
+            Tool("track", T("Лента", "Belt"), () => Navigate(Section.Belt)),
+            Tool("table", T("Участки обвода", "Wrap sections"), () => ShowOutput(Report.Wrap))));
         SolverTabs(tab);
     }
     partial void SolverTabs(Action<string, Control> tab);
@@ -58,15 +66,26 @@ public partial class Workspace
         if (w.Pivot is { } p)
         {
             var a = Lever.From(w);
-            fields.Children.Add(Label($"l = {1000 * a.Length:F2} mm     θ = {a.Angle.In(Unit.Degree):F2}°"));
-            Field("θ min, °", p.Min, x => VM.Change(w with { Pivot = p with { Min = x } }), Unit.Degree);
-            Field("θ max, °", p.Max, x => VM.Change(w with { Pivot = p with { Max = x } }), Unit.Degree);
+            GroupTitle(T("Кинематика", "Kinematics"));
+            ValueRow(T("Длина рычага", "Arm length"), $"{a.Length * 1000:F2} {Mm}");
+            var angleText = Caption("", Blue, 13, true);
+            void Show(double t) => angleText.Text = T("Угол", "Angle") + $"   {t.In(Unit.Degree):F2}°     ΔY  {(a.At(t).Y - w.Y) * 1000:+0.00;-0.00;0} {Mm}";
+            Show(a.Angle);
+            angleText.Margin = new(10, 6);
+            fields.Children.Add(angleText);
+            Field(T("Мин. угол", "Min. angle"), p.Min, x => VM.Change(w with { Pivot = p with { Min = x } }), Unit.Degree);
+            Field(T("Макс. угол", "Max. angle"), p.Max, x => VM.Change(w with { Pivot = p with { Max = x } }), Unit.Degree);
             if (!w.LockX && !w.LockY && p.Max > p.Min && a.Angle >= p.Min && a.Angle <= p.Max)
             {
                 var slider = new Slider { Minimum = p.Min, Maximum = p.Max, Value = a.Angle };
-                slider.ValueChanged += (_, _) => { var pos = a.At(slider.Value); View.PreviewArm(w.Move(pos.X, pos.Y)); };
+                slider.ValueChanged += (_, _) => { Show(slider.Value); var pos = a.At(slider.Value); View.PreviewArm(w.Move(pos.X, pos.Y)); };
+                slider.Margin = new(10, 0);
                 fields.Children.Add(slider);
-                fields.Children.Add(B(T("Применить угол", "Apply angle"), () => { var pos = a.At(slider.Value); VM.Change(w.Move(pos.X, pos.Y)); }));
+                var apply = B(T("Применить угол", "Apply angle"), () => { var pos = a.At(slider.Value); VM.Change(w.Move(pos.X, pos.Y)); });
+                apply.Background = SelectColor;
+                apply.Foreground = Blue;
+                apply.Margin = new(10, 4);
+                fields.Children.Add(apply);
             }
         }
     }
@@ -74,10 +93,7 @@ public partial class Workspace
     {
         var d = VM.Data;
         var b = d.Belt;
-        var r = d.Requirements;
-        Field("K", r.Safety, x => VM.Apply(d with { Requirements = r with { Safety = x } }), Unit.Ratio);
-        Field("α ↑, °", r.Up, x => VM.Apply(d with { Requirements = r with { Up = x } }), Unit.Degree);
-        Field("α ↓, °", r.Down, x => VM.Apply(d with { Requirements = r with { Down = x } }), Unit.Degree);
+        GroupTitle(T("Поперечное сечение и шаг", "Cross-section and pitch"));
         void Set(Belt v) => VM.Apply(d with
         {
             Belt = v
@@ -89,23 +105,6 @@ public partial class Workspace
         var links = new TextBox { Watermark = T("Число шагов", "Links"), Text = b.Links?.ToString() };
         fields.Children.Add(links);
         fields.Children.Add(B(T("Задать число шагов", "Set link count"), () => Set(b with { Links = string.IsNullOrWhiteSpace(links.Text) ? null : int.Parse(links.Text) })));
-    }
-    partial void Results()
-    {
-        var d = VM.Data;
-        var ws = VM.Wheels;
-        var b = d.Belt;
-        var path = Envelope.Wrap(ws, b.Cord);
-        if (path.Length > 0)
-        {
-            var length = path.Sum(s => s.Length);
-            output.Children.Add(Label(T("Обвод по корду", "Cord length") + $"   {length * 1000:F2} mm" + (b.Links is int n ? $"     ΔL = {(length - n * b.Pitch) * 1000:F2} mm" : "")));
-        }
-        foreach (var (a, z) in Envelope.Overlaps(ws))
-            output.Children.Add(Label(T("Пересечение проекций", "Projected overlap") + $"   {Array.IndexOf(ws, a) + 1} / {Array.IndexOf(ws, z) + 1}"));
-        Solve();
-        foreach (var (i, s) in path.Select((item, index) => (index, item)))
-            output.Children.Add(Label($"#{i + 1}     W{Array.IndexOf(ws, s.Arc.Wheel) + 1}     φ = {s.Arc.Sweep.In(Unit.Degree):F2}°     ⌒ {s.Arc.Sweep * s.Arc.Radius * 1000:F2} mm      ─ {s.Straight * 1000:F2} mm"));
     }
     partial void Solve();
 }

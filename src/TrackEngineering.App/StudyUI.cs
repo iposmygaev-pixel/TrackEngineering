@@ -7,6 +7,14 @@ namespace TrackEngineering;
 public partial class Workspace
 {
     bool design, check, trace;
+    void StartCheck()
+    {
+        CancelCommand();
+        ribbon.SelectedIndex = 4;
+        check = true;
+        design = false;
+        ShowOutput(Report.Study);
+    }
     double angle, acceleration;
     TextBlock angleLabel = Label("0°");
     partial void SolverTabs(Action<string, Control> tab)
@@ -19,14 +27,14 @@ public partial class Workspace
             design = false;
             angle = slider.Value;
             angleLabel.Text = $"{angle:F1}°";
-            Refresh();
+            ShowOutput(Report.Study);
         }
         slider.ValueChanged += (_, _) => Run();
-        var accel = new NumericUpDown { Minimum = -10, Maximum = 10, Increment = .1m, Value = (decimal)acceleration, Width = 105, FormatString = "F1" };
+        var accel = new NumericUpDown { Minimum = -10, Maximum = 10, Increment = .1m, Value = (decimal)acceleration, Width = 128, Height = 34, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, FormatString = "F1" };
         accel.ValueChanged += (_, _) => { acceleration = (double)(accel.Value ?? 0); Run(); };
-        tab(T("Проектирование", "Design"), Bar(B(T("Минимальная база", "Minimum base"), () => { design = true; check = false; Refresh(); })));
-        tab(T("Поверка", "Check"), Bar(B(T("Рассчитать", "Calculate"), Run), slider, angleLabel, Label("a, m/s²"), accel,
-            B(T("Показать расчёт", "Trace"), () => { trace = !trace; Run(); }), B(T("Скрыть силы", "Hide forces"), () => { check = false; Refresh(); })));
+        tab(T("Проектирование", "Design"), Bar(Tool("distance", T("Минимальная база", "Minimum base"), () => { design = true; check = false; ShowOutput(Report.Study); }), Tool("list", T("Техническое задание", "Design specification"), ShowBrief)));
+        tab(T("Поверка", "Check"), Bar(Tool("calc", T("Рассчитать", "Calculate"), Run), Divide(), Label(T("Уклон", "Slope")), slider, angleLabel, Label(T("Ускорение, м/с²", "Acceleration, m/s²")), accel, Divide(),
+            Tool("list", T("Показать расчёт", "Trace"), () => { trace = !trace; Run(); }, active: () => trace && check), Tool("eye", T("Скрыть силы", "Hide forces"), () => { check = false; ShowOutput(Report.Overview); }, enabled: () => check)));
     }
     partial void Solve()
     {
@@ -38,30 +46,30 @@ public partial class Workspace
             {
                 var r = d.Requirements;
                 var z = Study.Design(MassProperties.Centre(d.Masses), new(r.Safety, r.Up, r.Down));
-                output.Children.Add(Label(T("Жёсткая схема • от ЦМ до границ опоры", "Rigid body • CG to support limits") + $"     K = {r.Safety:G4}    +{r.Up.In(Unit.Degree):F1}° / −{r.Down.In(Unit.Degree):F1}°"));
-                output.Children.Add(Label($"Xmin ←   {z.FrontDistance * 1000:F1} mm    |    {z.RearDistance * 1000:F1} mm   → Xmax       Lmin = {z.MinimumBase * 1000:F1} mm"));
+                studyRows.Children.Add(Label(T("Жёсткая схема • от ЦМ до границ опоры", "Rigid body • CG to support limits") + $"     K = {r.Safety:G4}    +{r.Up.In(Unit.Degree):F1}° / −{r.Down.In(Unit.Degree):F1}°"));
+                studyRows.Children.Add(Label($"Xmin ←   {z.FrontDistance * 1000:F1} mm    |    {z.RearDistance * 1000:F1} mm   → Xmax       Lmin = {z.MinimumBase * 1000:F1} mm"));
             }
             if (!check)
                 return;
             if (d.RightWheels != null)
             {
-                output.Children.Add(Label(T("Линейная поверка доступна только для симметричных бортов", "Linear check requires symmetric sides")));
+                studyRows.Children.Add(Label(T("Линейная поверка доступна только для симметричных бортов", "Linear check requires symmetric sides")));
                 return;
             }
             if (d.Wheels.Any(w => w.Spring != null))
-                output.Children.Add(Label(T("Поверка использует заданные k, без влияния пружин", "Check uses specified k only, coils excluded")));
+                studyRows.Children.Add(Label(T("Поверка использует заданные k, без влияния пружин", "Check uses specified k only, coils excluded")));
             var result = Study.Check(d, new(angle.SI(Unit.Degree), acceleration));
             View.Result = result;
             var s = result.State;
             var beta = s.Beta?.ToString("F3") ?? T("Опора разгружена", "Unloaded support");
-            output.Children.Add(Label(T("Линейная схема • борт", "Linear • per side") + $"    α = {angle:F1}°    Q = {result.Load:F2} N    q = {result.EffectiveX * 1000:F2} mm     β = {beta}"));
-            output.Children.Add(Label(string.Join("          ", s.Forces.Select((f, i) => $"P{i + 1}   {f:F2} N"))));
-            output.Children.Add(Label(T("Опрокидывание вперёд / назад", "Forward / rear tipping") + $"   {result.FrontAngle.In(Unit.Degree):F2}° / {result.RearAngle.In(Unit.Degree):F2}°     ΔF = {s.ForceResidual:E2} N     ΔM = {s.MomentResidual:E2} N·m     n = {s.Iterations}"));
+            studyRows.Children.Add(Label(T("Линейная схема • борт", "Linear • per side") + $"    α = {angle:F1}°    Q = {result.Load:F2} N    q = {result.EffectiveX * 1000:F2} mm     β = {beta}"));
+            studyRows.Children.Add(Label(string.Join("          ", s.Forces.Select((f, i) => $"P{i + 1}   {f:F2} N"))));
+            studyRows.Children.Add(Label(T("Опрокидывание вперёд / назад", "Forward / rear tipping") + $"   {result.FrontAngle.In(Unit.Degree):F2}° / {result.RearAngle.In(Unit.Degree):F2}°     ΔF = {s.ForceResidual:E2} N     ΔM = {s.MomentResidual:E2} N·m     n = {s.Iterations}"));
             if (trace)
                 foreach (var step in s.Trace)
-                    output.Children.Add(Label($"{step.Formula}      {step.Inputs}      →   {step.Result:G9} {step.Unit}     {step.Source}"));
+                    studyRows.Children.Add(Label($"{step.Formula}      {step.Inputs}      →   {step.Result:G9} {step.Unit}     {step.Source}"));
         }
-        catch (Exception e) { output.Children.Add(Label(T("Расчёт не выполнен • ", "No result • ") + e.Message)); }
+        catch (Exception e) { studyRows.Children.Add(Label(T("Расчёт не выполнен • ", "No result • ") + e.Message)); }
     }
 }
 public partial class Viewport

@@ -15,15 +15,27 @@ public partial class Workspace
         catch (Exception ex) { status.Text = ex.Message; }
     }
 
-    void NewProject(bool demo) => Confirm(() =>
+    void ResetNavigation()
     {
         check = design = trace = false;
+        ribbon.SelectedIndex = 0;
+        section = Section.Body;
+        inspected = null;
+        folded.Clear();
+        inspector.Offset = default;
+        report = Report.Overview;
+        dimensionCount = VM.Data.Dimensions.Length;
+        View.SetPlane(Plane.Side);
+        VM.Refresh();
+        View.Fit();
+    }
+    void NewProject(bool demo) => Confirm(() =>
+    {
         if (demo)
             VM.Open(null);
         else
             VM.New();
-        View.SetPlane(Plane.Side);
-        View.Fit();
+        ResetNavigation();
     });
 
     async void ConfirmSymmetry()

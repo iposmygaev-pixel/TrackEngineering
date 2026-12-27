@@ -22,13 +22,31 @@ public class GeometryTest
         Assert.Equal(Math.Tau, s.Sum(a => a.Arc.Sweep), 12);
         Assert.Single(Envelope.Wrap([W(0), W(0, .2)]));
     }
+    [Theory]
+    [InlineData(-1, 1, -20)]
+    [InlineData(1, 1, 200)]
+    [InlineData(-1, -1, 20)]
+    [InlineData(1, -1, 160)]
+    public void NewArmUsesPivotOrientation(int dx, int dy, double degrees)
+    {
+        var wheel = W(0);
+        var pivot = Lever.Place(wheel, dx * .15 * Math.Cos(Math.PI / 9), dy * .15 * Math.Sin(Math.PI / 9));
+        var lever = Lever.From(wheel with
+        {
+            Pivot = pivot
+        });
+        Assert.Equal(degrees, lever.Angle.In(Unit.Degree), 10);
+        Assert.InRange(lever.Angle, pivot.Min, pivot.Max);
+        Assert.Equal(0, lever.At(lever.Angle).X, 12);
+        Assert.Equal(0, lever.At(lever.Angle).Y, 12);
+    }
     [Fact]
     public void Arm()
     {
         var w = Model.Demo().Wheels[0];
         var a = Lever.From(w);
         Assert.Equal(.15, a.Length, 12);
-        Assert.Equal(Math.PI / 9, a.Angle, 12);
+        Assert.Equal(-Math.PI / 9, a.Angle, 12);
         Assert.Equal(w.Y, a.At(a.Angle).Y, 12);
     }
 }
