@@ -15,25 +15,23 @@ public partial class Workspace
         design = false;
         ShowOutput(Report.Study);
     }
-    double angle, acceleration;
-    TextBlock angleLabel = Label("0°");
+    double? slopeDegrees = 0;
+    double acceleration;
     partial void SolverTabs(Action<string, Control> tab)
     {
-        angleLabel = Label($"{angle:F1}°");
-        var slider = new Slider { Minimum = -55, Maximum = 55, Width = 215, Value = angle, TickFrequency = .5, IsSnapToTickEnabled = true };
+        var slope = new AngleInput("Slope", T("Уклон", "Slope"), -55, 55, slopeDegrees, .5) { Width = 270 };
         void Run()
         {
             check = true;
             design = false;
-            angle = slider.Value;
-            angleLabel.Text = $"{angle:F1}°";
+            slopeDegrees = slope.Degrees;
             ShowOutput(Report.Study);
         }
-        slider.ValueChanged += (_, _) => Run();
+        slope.Changed += Run;
         var accel = new NumericUpDown { Minimum = -10, Maximum = 10, Increment = .1m, Value = (decimal)acceleration, Width = 128, Height = 34, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, FormatString = "F1" };
         accel.ValueChanged += (_, _) => { acceleration = (double)(accel.Value ?? 0); Run(); };
         tab(T("Проектирование", "Design"), Bar(Tool("distance", T("Минимальная база", "Minimum base"), () => { design = true; check = false; ShowOutput(Report.Study); }), Tool("list", T("Техническое задание", "Design specification"), ShowBrief)));
-        tab(T("Поверка", "Check"), Bar(Tool("calc", T("Рассчитать", "Calculate"), Run), Divide(), Label(T("Уклон", "Slope")), slider, angleLabel, Label(T("Ускорение, м/с²", "Acceleration, m/s²")), accel, Divide(),
+        tab(T("Поверка", "Check"), Bar(Tool("calc", T("Рассчитать", "Calculate"), Run), Divide(), Label(T("Уклон", "Slope")), slope, Label(T("Ускорение, м/с²", "Acceleration, m/s²")), accel, Divide(),
             Tool("list", T("Показать расчёт", "Trace"), () => { trace = !trace; Run(); }, active: () => trace && check), Tool("eye", T("Скрыть силы", "Hide forces"), () => { check = false; ShowOutput(Report.Overview); }, enabled: () => check)));
     }
     partial void Solve()
@@ -51,6 +49,11 @@ public partial class Workspace
             }
             if (!check)
                 return;
+            if (slopeDegrees is not double angle)
+            {
+                studyRows.Children.Add(Label(T("Введите уклон от −55° до +55°", "Enter a slope from −55° to +55°")));
+                return;
+            }
             if (d.RightWheels != null)
             {
                 studyRows.Children.Add(Label(T("Линейная поверка доступна только для симметричных бортов", "Linear check requires symmetric sides")));
@@ -62,7 +65,7 @@ public partial class Workspace
             View.Result = result;
             var s = result.State;
             var beta = s.Beta?.ToString("F3") ?? T("Опора разгружена", "Unloaded support");
-            studyRows.Children.Add(Label(T("Линейная схема • борт", "Linear • per side") + $"    α = {angle:F1}°    Q = {result.Load:F2} N    q = {result.EffectiveX * 1000:F2} mm     β = {beta}"));
+            studyRows.Children.Add(Label(T("Линейная схема • борт", "Linear • per side") + $"    α = {angle:G15}°    Q = {result.Load:F2} N    q = {result.EffectiveX * 1000:F2} mm     β = {beta}"));
             studyRows.Children.Add(Label(string.Join("          ", s.Forces.Select((f, i) => $"P{i + 1}   {f:F2} N"))));
             studyRows.Children.Add(Label(T("Опрокидывание вперёд / назад", "Forward / rear tipping") + $"   {result.FrontAngle.In(Unit.Degree):F2}° / {result.RearAngle.In(Unit.Degree):F2}°     ΔF = {s.ForceResidual:E2} N     ΔM = {s.MomentResidual:E2} N·m     n = {s.Iterations}"));
             if (trace)
@@ -93,7 +96,10 @@ public partial class Viewport
                 foreach (var dx in new[] { -4, 4 })
                     c.DrawLine(pen, q, q + new Vector(dx, 7));
             }
-            c.DrawText(new FormattedText($"{f:F0} N", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 13, brush), q - new Vector(18, 20));
+            var label = new FormattedText($"{f:F0} N", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 13, brush);
+            var position = q - new Vector(label.Width / 2, label.Height + 4);
+            c.FillRectangle(ColorOf(Dark ? "#202a34" : "#fbfcfe"), new Rect(position.X - 3, position.Y - 1, label.Width + 6, label.Height + 2));
+            c.DrawText(label, position);
         }
     }
 }

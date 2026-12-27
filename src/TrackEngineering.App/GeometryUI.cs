@@ -69,7 +69,7 @@ public partial class Workspace
             GroupTitle(T("Кинематика", "Kinematics"));
             ValueRow(T("Длина рычага", "Arm length"), $"{a.Length * 1000:F2} {Mm}");
             var angleText = Caption("", Blue, 13, true);
-            void Show(double t) => angleText.Text = T("Угол", "Angle") + $"   {t.In(Unit.Degree):F2}°     ΔY  {(a.At(t).Y - w.Y) * 1000:+0.00;-0.00;0} {Mm}";
+            void Show(double t) => angleText.Text = T("Угол", "Angle") + $"   {t.In(Unit.Degree):0.00####}°     ΔY  {(a.At(t).Y - w.Y) * 1000:+0.00;-0.00;0} {Mm}";
             Show(a.Angle);
             angleText.Margin = new(10, 6);
             fields.Children.Add(angleText);
@@ -77,11 +77,33 @@ public partial class Workspace
             Field(T("Макс. угол", "Max. angle"), p.Max, x => VM.Change(w with { Pivot = p with { Max = x } }), Unit.Degree);
             if (!w.LockX && !w.LockY && p.Max > p.Min && a.Angle >= p.Min && a.Angle <= p.Max)
             {
-                var slider = new Slider { Minimum = p.Min, Maximum = p.Max, Value = a.Angle };
-                slider.ValueChanged += (_, _) => { Show(slider.Value); var pos = a.At(slider.Value); View.PreviewArm(w.Move(pos.X, pos.Y)); };
-                slider.Margin = new(10, 0);
-                fields.Children.Add(slider);
-                var apply = B(T("Применить угол", "Apply angle"), () => { var pos = a.At(slider.Value); VM.Change(w.Move(pos.X, pos.Y)); });
+                var editor = new AngleInput("Arm", T("Угол балансира", "Arm angle"),
+                    p.Min.In(Unit.Degree), p.Max.In(Unit.Degree), a.Angle.In(Unit.Degree)) { Margin = new(10, 0) };
+                fields.Children.Add(editor);
+                Wheel At(double degrees)
+                {
+                    var pos = a.At(degrees.SI(Unit.Degree));
+                    return w.Move(pos.X, pos.Y);
+                }
+                var apply = B(T("Применить угол", "Apply angle"), () =>
+                {
+                    if (editor.Degrees is double degrees)
+                        VM.Change(At(degrees));
+                });
+                editor.Changed += () =>
+                {
+                    apply.IsEnabled = editor.Degrees.HasValue;
+                    if (editor.Degrees is double degrees)
+                    {
+                        Show(degrees.SI(Unit.Degree));
+                        View.PreviewArm(At(degrees));
+                    }
+                    else
+                    {
+                        angleText.Text = T("Проверьте угол и пределы", "Check angle and limits");
+                        View.PreviewArm(null);
+                    }
+                };
                 apply.Background = SelectColor;
                 apply.Foreground = Blue;
                 apply.Margin = new(10, 4);

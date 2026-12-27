@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Xunit;
 namespace TrackEngineering;
@@ -150,6 +152,74 @@ public class EditorTest
                 brief!.Save(Path.Combine(Path.GetDirectoryName(location)!, "brief.png"));
             dialog.Close();
             blank.Close();
+        }, default);
+    }
+    [Fact]
+    public async Task NumericAnglesAndSlidersStayInSync()
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(EditorTest));
+        await session.Dispatch(() =>
+        {
+            var window = new Workspace();
+            window.Show();
+            void Frame() => window.CaptureRenderedFrame()?.Dispose();
+            T Named<T>(string id) where T : Control => window.GetVisualDescendants().OfType<T>().Single(x => x.Name == id);
+            void Enter(TextBox input, string text)
+            {
+                input.Focus();
+                input.SelectAll();
+                window.KeyTextInput(text);
+                Frame();
+            }
+            void Click(string text)
+            {
+                var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text);
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Frame();
+            }
+            Frame();
+            var initial = window.VM.Data;
+            Click("Балансир");
+            var arm = Named<TextBox>("ArmDegrees");
+            var travel = Named<Slider>("ArmSlider");
+            Enter(arm, "-12,375");
+            Assert.Equal(-12.375, travel.Value, 10);
+            Assert.Same(initial, window.VM.Data);
+            Enter(arm, "-41");
+            Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Применить угол").IsEnabled);
+            travel.Value = -18.125;
+            Assert.Equal((-18.125).ToString("G15"), arm.Text);
+            Enter(arm, "-12.375");
+            Click("Применить угол");
+            Assert.Equal(-12.375, Lever.From(window.VM.Current!).Angle.In(Unit.Degree), 10);
+            window.VM.Undo();
+            Frame();
+            Click("Поверка");
+            var slope = Named<TextBox>("SlopeDegrees");
+            var slider = Named<Slider>("SlopeSlider");
+            Enter(slope, "32,75");
+            Assert.Equal(32.75, slider.Value, 12);
+            Assert.Equal(3924 * Math.Cos(32.75 * Math.PI / 180), window.View.Result!.Load, 8);
+            if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } path)
+            {
+                using var frame = window.CaptureRenderedFrame();
+                frame!.Save(Path.Combine(Path.GetDirectoryName(path)!, "slope.png"));
+            }
+            Click("Рассчитать");
+            Assert.Equal(3924 * Math.Cos(32.75 * Math.PI / 180), window.View.Result!.Load, 8);
+            Enter(slope, "55.01");
+            Assert.Null(window.View.Result);
+            Enter(slope, "NaN");
+            Assert.Null(window.View.Result);
+            Enter(slope, "-12.125");
+            Assert.Equal(.45 + .48125 * Math.Tan(-12.125 * Math.PI / 180), window.View.Result!.EffectiveX, 10);
+            slider.Value = 15.5;
+            Assert.Equal(15.5.ToString("G15"), slope.Text);
+            Assert.Equal(3924 * Math.Cos(15.5 * Math.PI / 180), window.View.Result!.Load, 8);
+            Assert.Same(initial, window.VM.Data);
+            window.Close();
         }, default);
     }
     [Fact]
