@@ -8,3 +8,6 @@
 - [Пружина на рычаге](Mathematics/Spring.md)
 - [Контур корпуса](Mathematics/Outline.md)
 - [Линейные и угловые размеры](Mathematics/Dimensions.md)
+- [Зазоры колёс в пространстве и на всём ходе](Mathematics/Clearance.md)
+- [Ход линейного натяжителя](Mathematics/Idler.md)
+- [Касание и зазор до ленты](Mathematics/TrackContact.md)

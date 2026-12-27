@@ -22,9 +22,11 @@ public static class Study
         var wheels = d.Wheels.Where(w => w.Kind == Kind.Road).OrderBy(w => w.X).ToArray();
         if (Math.Abs(test.Angle) >= Math.PI / 2 || m.Y <= 0 || Math.Abs(m.Z) > 1e-10)
             throw new ArgumentException("α, Yc, Zc");
+        if (wheels.Any(w => !TrackContact.InWidth(w, d.Belt)))
+            throw new ArgumentException("Каток вне ширины ленты / Road wheel outside belt width");
         if (wheels.Length < 2 || wheels.Any(w => w.K <= 0))
             throw new ArgumentException("N ≥ 2, k > 0");
-        if (wheels.Any(w => Math.Abs(w.Y - w.Radius - d.Belt.Thickness) > 1e-7) || d.Wheels.Any(w => w.Y - w.Radius < d.Belt.Thickness - 1e-7))
+        if (wheels.Any(w => Math.Abs(w.Y - w.Radius - d.Belt.Thickness) > 1e-7) || d.Wheels.Any(w => TrackContact.InWidth(w, d.Belt) && w.Y - w.Radius < d.Belt.Thickness - 1e-7))
             throw new ArgumentException("Y − R ≠ t");
         var x = wheels.Select(w => w.X).ToArray();
         double g = Gravity * Math.Cos(test.Angle), load = m.Kg * g / 2;

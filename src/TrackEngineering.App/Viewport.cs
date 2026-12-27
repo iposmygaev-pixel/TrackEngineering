@@ -37,7 +37,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         vm.Refresh();
     }
     Wheel? drag, preview;
-    public void PreviewArm(Wheel? w)
+    public void PreviewWheel(Wheel? w)
     {
         preview = w;
         InvalidateVisual();
@@ -432,6 +432,10 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         }
         Text(mark + new Vector(29, -7), "X", accent);
         Text(mark - new Vector(4, 42), "Y", ink);
+        if (Highlight is { } pair && preview == null)
+            Tag(new(Bounds.Width / 2, 20), vm.Lang.T("Мин. зазор", "Min. gap") + $"   {pair.Minimum.Gap * 1000:F3} " + vm.Lang.T("мм", "mm"), copper);
+        if (preview != null && drag == null)
+            Tag(new(Bounds.Width / 2, 20), vm.Lang.T("ПРЕДПРОСМОТР", "PREVIEW"), copper);
         Extra(c, ws);
         DrawDimensions(c, accent, light, ws);
         if (marquee is { } rect)

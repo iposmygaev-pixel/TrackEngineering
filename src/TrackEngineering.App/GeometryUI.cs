@@ -6,6 +6,14 @@ namespace TrackEngineering;
 
 public partial class Viewport
 {
+    internal bool ShowSections
+    {
+        get; set;
+    }
+    internal bool ShowContacts
+    {
+        get; set;
+    }
     partial void Extra(DrawingContext c, Wheel[] wheels)
     {
         var b = vm.Data.Belt;
@@ -14,7 +22,10 @@ public partial class Viewport
         var belt = new Pen(ColorOf("#50387882"), Math.Max(1, b.Thickness * scale));
         var pen = new Pen(stroke, 1.6);
         if (ShowTrack)
-            foreach (var s in Envelope.Wrap(wheels, b.Cord))
+        {
+            var path = Envelope.Wrap(wheels.Where(x => TrackContact.InWidth(x, b)).ToArray(), b.Cord);
+            int index = 0;
+            foreach (var s in path)
             {
                 var a = s.Arc;
                 var geo = new StreamGeometry();
@@ -31,7 +42,33 @@ public partial class Viewport
                 c.DrawGeometry(null, pen, geo);
                 c.DrawEllipse(stroke, null, P(a.Start), 3, 3);
                 c.DrawEllipse(stroke, null, P(a.End), 3, 3);
+                if (ShowSections)
+                {
+                    var normal = new Vector(Math.Cos(a.To), -Math.Sin(a.To));
+                    var middle = P(a.End) + (P(s.Next) - P(a.End)) * .5;
+                    var tag = middle + normal * (14 + b.Thickness * scale / 2);
+                    var text = new FormattedText($"{++index:00}", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, stroke);
+                    c.DrawRectangle(ColorOf(Dark ? "#202A34" : "#FFFFFF"), new Pen(stroke), new Rect(tag.X - 12, tag.Y - 9, 24, 18));
+                    c.DrawText(text, tag - new Vector(text.Width / 2, text.Height / 2));
+                }
             }
+            if (ShowContacts)
+                foreach (var wheel in wheels)
+                {
+                    var contact = TrackContact.Find(wheel, b, path);
+                    if (contact.Kind is TrackContactKind.Gap or TrackContactKind.OutsideWidth)
+                    {
+                        var center = Screen(wheel.X, wheel.Y);
+                        double r = wheel.Radius * scale;
+                        var warning = ColorOf(Dark ? "#FFB565" : "#B8520B");
+                        c.DrawEllipse(null, new Pen(warning, 2, DashStyle.Dash), center, r, r);
+                        if (contact.Point is { } p && contact.Gap is double gap)
+                            c.DrawLine(new Pen(warning, 2), P(p), P(p) + (P(p) - center) * (gap / wheel.Radius));
+                    }
+                    else if (contact.Point is { } tangent)
+                        c.DrawEllipse(stroke, null, P(tangent), 4, 4);
+                }
+        }
         if (vm.Current is { Pivot: not null } w && ShowArmPath)
         {
             var l = Lever.From(w);
@@ -44,6 +81,8 @@ public partial class Viewport
             foreach (int i in new[] { 0, 32 })
                 c.DrawEllipse(null, pathPen, A(i), 3, 3);
         }
+        DrawGuide(c);
+        DrawClearance(c);
         Forces(c);
     }
     partial void Forces(DrawingContext c);
@@ -57,7 +96,11 @@ public partial class Workspace
             Tool("idler", T("Направляющее", "Idler"), () => Add(Kind.Idler), active: () => VM.Adding == Kind.Idler),
             Tool("return", T("Поддерживающий", "Return roller"), () => Add(Kind.Return), active: () => VM.Adding == Kind.Return), Divide(),
             Tool("track", T("Лента", "Belt"), () => Navigate(Section.Belt)),
-            Tool("table", T("Участки обвода", "Wrap sections"), () => ShowOutput(Report.Wrap))));
+            Tool("idler", T("Натяжитель", "Tensioner"), OpenGuide, active: () => section == Section.Guide,
+                enabled: () => VM.Wheels.Any(w => w.Kind == Kind.Idler && w.Pivot == null)),
+            Tool("table", T("Участки обвода", "Wrap sections"), () => ShowOutput(Report.Wrap)),
+            Tool("wheel", T("Контакты", "Contacts"), () => ShowOutput(Report.Contacts)),
+            Tool("distance", T("Зазоры", "Clearances"), () => { View.SetPlane(Plane.Side); ShowOutput(Report.Clearances); })));
         SolverTabs(tab);
     }
     partial void SolverTabs(Action<string, Control> tab);
@@ -77,8 +120,11 @@ public partial class Workspace
             Field(T("Макс. угол", "Max. angle"), p.Max, x => VM.Change(w with { Pivot = p with { Max = x } }), Unit.Degree);
             if (!w.LockX && !w.LockY && p.Max > p.Min && a.Angle >= p.Min && a.Angle <= p.Max)
             {
-                var editor = new AngleInput("Arm", T("Угол балансира", "Arm angle"),
-                    p.Min.In(Unit.Degree), p.Max.In(Unit.Degree), a.Angle.In(Unit.Degree)) { Margin = new(10, 0) };
+                var editor = new RangeInput("Arm", T("Угол балансира", "Arm angle"),
+                    p.Min.In(Unit.Degree), p.Max.In(Unit.Degree), a.Angle.In(Unit.Degree))
+                {
+                    Margin = new(10, 0)
+                };
                 fields.Children.Add(editor);
                 Wheel At(double degrees)
                 {
@@ -87,21 +133,21 @@ public partial class Workspace
                 }
                 var apply = B(T("Применить угол", "Apply angle"), () =>
                 {
-                    if (editor.Degrees is double degrees)
+                    if (editor.Number is double degrees)
                         VM.Change(At(degrees));
                 });
                 editor.Changed += () =>
                 {
-                    apply.IsEnabled = editor.Degrees.HasValue;
-                    if (editor.Degrees is double degrees)
+                    apply.IsEnabled = editor.Number.HasValue;
+                    if (editor.Number is double degrees)
                     {
                         Show(degrees.SI(Unit.Degree));
-                        View.PreviewArm(At(degrees));
+                        View.PreviewWheel(At(degrees));
                     }
                     else
                     {
                         angleText.Text = T("Проверьте угол и пределы", "Check angle and limits");
-                        View.PreviewArm(null);
+                        View.PreviewWheel(null);
                     }
                 };
                 apply.Background = SelectColor;
@@ -124,9 +170,41 @@ public partial class Workspace
         Field(T("Корд", "Cord"), b.Cord, x => Set(b with { Cord = x }));
         Field(T("Толщина", "Thickness"), b.Thickness, x => Set(b with { Thickness = x }));
         Field(T("Ширина ленты", "Belt width"), b.Width, x => Set(b with { Width = x }));
-        var links = new TextBox { Watermark = T("Число шагов", "Links"), Text = b.Links?.ToString() };
-        fields.Children.Add(links);
-        fields.Children.Add(B(T("Задать число шагов", "Set link count"), () => Set(b with { Links = string.IsNullOrWhiteSpace(links.Text) ? null : int.Parse(links.Text) })));
+        GroupTitle(T("Номинальная длина корда", "Nominal cord length"));
+        TextField(T("Число шагов", "Pitch count"), b.Links?.ToString(), text =>
+        {
+            if (text.Length != 0)
+                Set(b with
+                {
+                    Links = int.Parse(text),
+                    FixedLength = null
+                });
+            else if (b.Links != null)
+                Set(b with
+                {
+                    Links = null
+                });
+        });
+        TextField(T("Или длина", "Or length"), b.FixedLength?.In(Unit.Millimetre).ToString("G12"), text =>
+        {
+            if (text.Length != 0)
+                Set(b with
+                {
+                    FixedLength = OptionalValue(text)!.Value.SI(Unit.Millimetre),
+                    Links = null
+                });
+            else if (b.FixedLength != null)
+                Set(b with
+                {
+                    FixedLength = null
+                });
+        }, Mm);
+        if (b.Nominal is double length)
+            ValueRow("L₀", $"{length * 1000:G12} {Mm}");
+        Hint(T("Enter заменяет прежний способ задания длины. Очистите активное поле для сброса.",
+            "Enter replaces the previous length definition. Clear the active field to reset."));
+        if (VM.Wheels.Any(w => w.Kind == Kind.Idler && w.Pivot == null))
+            fields.Children.Add(B(T("Натяжитель", "Tensioner"), OpenGuide));
     }
     partial void Solve();
 }

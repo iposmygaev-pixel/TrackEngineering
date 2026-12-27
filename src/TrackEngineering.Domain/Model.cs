@@ -10,13 +10,23 @@ public record Coil(double X, double Y, double Distance, double Free, double Rate
 {
     [System.Text.Json.Serialization.JsonIgnore] public bool Valid => Distance > 0 && Rate > 0 && Free > 0 && Minimum >= 0 && Minimum < Free;
 }
+public record LinearGuide(double Min, double Max, double Direction, double Position = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Valid => double.IsFinite(Direction) && double.IsFinite(Min) && double.IsFinite(Max)
+        && Min < Max && Min <= Position && Position <= Max;
+}
 public record Wheel(Guid Id, Kind Kind, double X, double Y, double Radius, double K = 0,
-    bool LockX = false, bool LockY = false, Arm? Pivot = null, double Width = .08, double? Kg = null, double? Inertia = null, string Material = "—", Coil? Spring = null)
+    bool LockX = false, bool LockY = false, Arm? Pivot = null, double Width = .08, double? Kg = null, double? Inertia = null, string Material = "—", Coil? Spring = null, double OffsetZ = 0, LinearGuide? Guide = null)
 {
     public Wheel Move(double x, double y) => this with { X = LockX ? X : x, Y = LockY ? Y : y };
 }
 public record Body(double X = -.3, double Length = 1.6, double Width = 1.15, double Height = .43, double Clearance = .19, double Mounts = .6);
-public record Belt(double Gauge = .88, double Width = .25, double Pitch = .05, int Teeth = 10, int? Links = null, double Cord = .008, double Thickness = .016);
+public record Belt(double Gauge = .88, double Width = .25, double Pitch = .05, int Teeth = 10, int? Links = null, double Cord = .008, double Thickness = .016, double? FixedLength = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? Nominal => FixedLength ?? Links * Pitch;
+}
 public record Requirements(double Speed = 14 / 3.6, double WorkMin = 10 / 3.6, double WorkMax = 12 / 3.6, double Acceleration = 2,
     double Up = 35 * Math.PI / 180, double Down = 30 * Math.PI / 180, double Side = 20 * Math.PI / 180, double Wall = .2, double Gap = .2, double Safety = 1.5);
 public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Requirements Requirements, int Version = 3, string Kernel = "0.4", Wheel[]? RightWheels = null)
@@ -50,11 +60,13 @@ public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Require
     {
         if (Version != 3 || Body is null || Belt is null || Requirements is null || Masses is not { Length: > 0 }
            || Wheels is null || Wheels.Length > 256 || Masses.Any(m => m is null || m.Kg < 0) || !(Masses.Sum(m => m.Kg) > 0)
-           || RightWheels is { Length: > 256 } || Wheels.Concat(RightWheels ?? []).Any(w => w is null || w.Id == Guid.Empty || !Enum.IsDefined(w.Kind) || w.Radius <= 0 || w.Width <= 0 || w.K < 0 || w.Kg < 0 || w.Inertia < 0
+           || RightWheels is { Length: > 256 } || Wheels.Concat(RightWheels ?? []).Any(w => w is null || w.Id == Guid.Empty || !Enum.IsDefined(w.Kind) || w.Radius <= 0 || w.Width <= 0 || !double.IsFinite(w.OffsetZ) || w.K < 0 || w.Kg < 0 || w.Inertia < 0
+               || w.Guide != null && (!w.Guide.Valid || w.Pivot != null || w.Kind != Kind.Idler)
                || w.Spring != null && (w.Pivot == null || !w.Spring.Valid) || w.Pivot is { } p && (p.Min > p.Max || p.X == w.X && p.Y == w.Y))
            || Wheels.Concat(RightWheels ?? []).DistinctBy(w => w.Id).Count() != Wheels.Length + (RightWheels?.Length ?? 0)
            || Body.Mounts <= 0 || Requirements.Safety <= 0 || Requirements.Up < 0 || Requirements.Down < 0
            || Requirements.Up >= Math.PI / 2 || Requirements.Down >= Math.PI / 2 || Belt.Cord < 0 || Belt.Thickness < Belt.Cord || Belt.Pitch <= 0 || Belt.Links <= 0
+           || Belt.FixedLength != null && Belt.Links != null || Belt.Nominal is double length && (!double.IsFinite(length) || length <= 0)
            || Belt.Width <= 0 || Belt.Gauge <= 0 || Belt.Teeth < 3 || Body.Length <= 0 || Body.Height <= 0 || Body.Width <= 0 || Body.Clearance < 0)
             throw new InvalidDataException("Проверьте параметры / Invalid model");
         if (Brief == null)

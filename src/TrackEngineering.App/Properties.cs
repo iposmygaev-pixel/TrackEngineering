@@ -101,7 +101,8 @@ public partial class Workspace
     }
     void Properties()
     {
-        View.PreviewArm(null);
+        View.PreviewWheel(null);
+        View.ShowGuide = section == Section.Guide;
         fields.Children.Clear();
         var d = VM.Data;
         if (VM.Tool == DraftTool.EditOutline)
@@ -133,7 +134,15 @@ public partial class Workspace
                 pages.Margin = new(6, 0);
                 fields.Children.Add(pages);
             }
-            if (section == Section.Arm && w.Pivot is { } pivot)
+            else if (w.Kind == Kind.Idler)
+            {
+                var pages = Bar(Page(Section.Wheel, T("Колесо", "Wheel")), Page(Section.Guide, T("Натяжитель", "Tensioner")));
+                pages.Margin = new(6, 0);
+                fields.Children.Add(pages);
+            }
+            if (section == Section.Guide)
+                GuideFields(w);
+            else if (section == Section.Arm && w.Pivot is { } pivot)
             {
                 GroupTitle(T("Неподвижная ось", "Fixed pivot"));
                 Field("Xa", pivot.X - d.Datum.X, x => VM.Change(w with { Pivot = pivot with { X = x + d.Datum.X } }));
@@ -156,6 +165,7 @@ public partial class Workspace
                 GroupTitle(T("Положение центра", "Centre position"));
                 Field("X", w.X - d.Datum.X, x => VM.Change(w with { X = x + d.Datum.X }), locked: w.LockX, toggle: () => VM.Change(w with { LockX = !w.LockX }));
                 Field("Y", w.Y - d.Datum.Y, x => VM.Change(w with { Y = x + d.Datum.Y }), locked: w.LockY, toggle: () => VM.Change(w with { LockY = !w.LockY }));
+                Field(T("ΔZ наружу", "ΔZ outward"), w.OffsetZ, x => VM.Change(w with { OffsetZ = x }));
                 GroupTitle(T("Геометрия", "Geometry"));
                 Field(T("Диаметр", "Diameter"), 2 * w.Radius, x => VM.Change(w with { Radius = x / 2 }));
                 Field(T("Ширина", "Width"), w.Width, x => VM.Change(w with { Width = x }));
@@ -165,10 +175,11 @@ public partial class Workspace
                     var arm = Lever.From(w);
                     ValueRow(T("Балансир", "Arm"), $"{arm.Length * 1000:F1} {Mm}   /   {arm.Angle.In(Unit.Degree):F1}°", Copper);
                 }
-                else
+                else if (w.Guide == null)
                     fields.Children.Add(B(T("Добавить балансир", "Add arm"), ArmToggle));
                 GroupTitle(T("Конструкция", "Construction"));
                 var kind = new ComboBox { ItemsSource = Enum.GetValues<Kind>().Select(k => VM.Lang.WheelName((int)k)).ToArray(), SelectedIndex = (int)w.Kind, Margin = new(10, 4), HorizontalAlignment = HorizontalAlignment.Stretch };
+                kind.IsEnabled = w.Guide == null;
                 kind.SelectionChanged += (_, _) => { if (kind.SelectedIndex >= 0) Execute(() => VM.Change(w with { Kind = (Kind)kind.SelectedIndex })); };
                 fields.Children.Add(kind);
                 TextField(T("Масса", "Mass"), w.Kg?.ToString("G11"), x => VM.Change(w with { Kg = OptionalValue(x) }), T("кг", "kg"));

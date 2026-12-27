@@ -21,14 +21,16 @@ public static class Projection
     {
         foreach (var side in new[] { -1, 1 })
         {
-            var z = side * model.Belt.Gauge / 2;
             foreach (var w in side < 0 ? model.Wheels : model.RightWheels ?? model.Wheels)
+            {
+                var z = Clearance.Z(w, model.Belt.Gauge, side > 0);
                 yield return plane switch
                 {
                     Plane.Top => new(w.X - w.Radius, w.X + w.Radius, z - w.Width / 2, z + w.Width / 2),
                     Plane.Front => new(z - w.Width / 2, z + w.Width / 2, w.Y - w.Radius, w.Y + w.Radius),
                     _ => throw new ArgumentOutOfRangeException(nameof(plane))
                 };
+            }
         }
     }
     public static Extent Bounds(Model model, Plane plane)

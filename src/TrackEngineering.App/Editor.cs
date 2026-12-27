@@ -175,6 +175,10 @@ public partial class Editor : ObservableObject
         {
             Id = Guid.NewGuid(),
             X = X(w.X),
+            Guide = mirror && w.Guide is { } guide ? guide with
+            {
+                Direction = Math.PI - guide.Direction
+            } : w.Guide,
             Pivot = w.Pivot is { } a ? a with
             {
                 X = X(a.X),

@@ -12,8 +12,7 @@ public partial class Viewport
         if (BodyVisible)
             c.DrawRectangle(ColorOf("#4075a3c4"), new Pen(ink, 1.5), Box(Projection.Body(model, plane)));
         foreach (var box in Projection.Wheels(model, plane))
-            if (BodyVisible)
-                c.DrawRectangle(ColorOf("#25659fa2"), new Pen(accent, 1.4), Box(box));
+            c.DrawRectangle(ColorOf("#25659fa2"), new Pen(accent, 1.4), Box(box));
         var cg = MassProperties.Centre(model.Masses);
         var centre = plane == Plane.Top ? Screen(cg.X, cg.Z) : Screen(cg.Z, cg.Y);
         if (ShowMasses)

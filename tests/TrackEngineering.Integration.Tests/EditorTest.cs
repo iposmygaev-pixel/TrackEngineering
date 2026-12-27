@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Xunit;
 namespace TrackEngineering;
 
+[Collection("Avalonia")]
 public class EditorTest
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<Program>().UseSkia().UseHeadless(new() { UseHeadlessDrawing = false });

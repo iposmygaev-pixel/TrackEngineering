@@ -199,6 +199,11 @@ public partial class Workspace : Window
             status.Text = T("Выберите каток", "Select a wheel");
             return;
         }
+        if (w.Guide != null)
+        {
+            status.Text = T("Сначала снимите направляющую", "Remove the linear guide first");
+            return;
+        }
         if (w.Pivot == null)
         {
             View.SetPlane(Plane.Side);

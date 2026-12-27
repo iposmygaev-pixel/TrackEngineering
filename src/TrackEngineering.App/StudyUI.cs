@@ -19,12 +19,12 @@ public partial class Workspace
     double acceleration;
     partial void SolverTabs(Action<string, Control> tab)
     {
-        var slope = new AngleInput("Slope", T("Уклон", "Slope"), -55, 55, slopeDegrees, .5) { Width = 270 };
+        var slope = new RangeInput("Slope", T("Уклон", "Slope"), -55, 55, slopeDegrees, .5) { Width = 270 };
         void Run()
         {
             check = true;
             design = false;
-            slopeDegrees = slope.Degrees;
+            slopeDegrees = slope.Number;
             ShowOutput(Report.Study);
         }
         slope.Changed += Run;

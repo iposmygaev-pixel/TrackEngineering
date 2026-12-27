@@ -6,42 +6,55 @@ using System.Globalization;
 
 namespace TrackEngineering;
 
-// The slider represents degrees, just like the adjacent editor. Only pointer
-// and keyboard steps on the slider use ticks. Typed angles retain their precision.
-internal sealed class AngleInput : Grid
+// Values and bounds use the displayed unit. Only slider interaction snaps to ticks.
+internal sealed class RangeInput : Grid
 {
     readonly Slider slider;
     readonly TextBox input;
     bool synchronizing;
-    public double? Degrees { get; private set; }
-    public event Action? Changed;
-
-    public AngleInput(string id, string label, double min, double max, double? degrees, double? tick = null)
+    public double? Number
     {
-        Degrees = degrees;
+        get; private set;
+    }
+    public event Action? Changed;
+    public void SetNumber(double value) => input.Text = value.ToString("R");
+
+    public RangeInput(string id, string label, double min, double max, double? initial, double? tick = null, string suffix = "°")
+    {
+        Number = initial;
         ColumnDefinitions = new("*,86,Auto");
         VerticalAlignment = VerticalAlignment.Center;
         slider = new Slider
         {
-            Name = id + "Slider", Minimum = min, Maximum = max, Value = degrees ?? Math.Clamp(0, min, max),
-            TickFrequency = tick ?? 1, IsSnapToTickEnabled = tick.HasValue,
-            SmallChange = tick ?? .1, Margin = new(0, 0, 8, 0)
+            Name = id + "Slider",
+            Minimum = min,
+            Maximum = max,
+            Value = initial ?? Math.Clamp(0, min, max),
+            TickFrequency = tick ?? 1,
+            IsSnapToTickEnabled = tick.HasValue,
+            SmallChange = tick ?? .1,
+            Margin = new(0, 0, 8, 0)
         };
         input = new TextBox
         {
-            Name = id + "Degrees", Text = degrees?.ToString("G15"), CornerRadius = new(0),
-            HorizontalContentAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new(5, 4), MinHeight = 30, FontSize = 14
+            Name = id + (suffix == "°" ? "Degrees" : "Millimetres"),
+            Text = initial?.ToString("G15"),
+            CornerRadius = new(0),
+            HorizontalContentAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new(5, 4),
+            MinHeight = 30,
+            FontSize = 14
         };
-        var unit = new TextBlock { Text = "°", Margin = new(3, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        var unit = new TextBlock { Text = suffix, Margin = new(3, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         SetColumn(input, 1);
         SetColumn(unit, 2);
         Children.Add(slider);
         Children.Add(input);
         Children.Add(unit);
-        AutomationProperties.SetName(input, label + ", °");
-        AutomationProperties.SetName(slider, label + ", °");
-        ToolTip.SetTip(input, $"{label}   [{min:G12} … {max:G12}] °");
+        AutomationProperties.SetName(input, label + ", " + suffix);
+        AutomationProperties.SetName(slider, label + ", " + suffix);
+        ToolTip.SetTip(input, $"{label}   [{min:G12} … {max:G12}] {suffix}");
         input.PropertyChanged += (_, e) =>
         {
             if (e.Property != TextBox.TextProperty || synchronizing)
@@ -53,11 +66,14 @@ internal sealed class AngleInput : Grid
                 input.ClearValue(TextBox.ForegroundProperty);
             else
                 input.Foreground = Brushes.IndianRed;
-            Degrees = valid ? value : null;
+            Number = valid ? value : null;
             if (valid)
             {
                 synchronizing = true;
-                try { slider.Value = value; }
+                try
+                {
+                    slider.Value = value;
+                }
                 finally { synchronizing = false; }
             }
             Changed?.Invoke();
@@ -66,7 +82,7 @@ internal sealed class AngleInput : Grid
         {
             if (synchronizing)
                 return;
-            Degrees = slider.Value;
+            Number = slider.Value;
             synchronizing = true;
             try
             {

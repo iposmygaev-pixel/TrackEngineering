@@ -50,3 +50,40 @@ public class GeometryTest
         Assert.Equal(w.Y, a.At(a.Angle).Y, 12);
     }
 }
+
+public class ContactTest
+{
+    [Fact]
+    public void DemoSeparatesPointContactFromLossOfContact()
+    {
+        var m = Model.Demo();
+        var path = Envelope.Wrap(m.Wheels, m.Belt.Cord);
+        var road = TrackContact.Find(m.Wheels[1], m.Belt, path);
+        Assert.Equal(TrackContactKind.Tangent, road.Kind);
+        Assert.Equal(.016, road.Point!.Value.Y, 12);
+        Assert.Equal(TrackContactKind.Gap, TrackContact.Find(m.Wheels[^1], m.Belt, path).Kind);
+        var contacts = m.Wheels.Select(w => TrackContact.Find(w, m.Belt, path)).ToArray();
+        Assert.Equal(Math.Tau, contacts.Sum(c => c.Sweep), 10);
+        var raised = m.Wheels[1] with
+        {
+            Y = .1361
+        };
+        Assert.Equal(.0001, TrackContact.Find(raised, m.Belt, path).Gap!.Value, 12);
+    }
+
+    [Fact]
+    public void InactiveNestedCircleAndOutsideWidth()
+    {
+        var outer = new Wheel(Guid.NewGuid(), Kind.Drive, 0, 0, .4);
+        var inner = new Wheel(Guid.NewGuid(), Kind.Road, .03, .04, .1);
+        var path = Envelope.Wrap([inner, outer], .008);
+        Assert.Equal(.25, TrackContact.Find(inner, new(), path).Gap!.Value, 12);
+        var shifted = inner with
+        {
+            OffsetZ = .3
+        };
+        var away = TrackContact.Find(shifted, new(), path);
+        Assert.Equal(TrackContactKind.OutsideWidth, away.Kind);
+        Assert.Null(away.Gap);
+    }
+}

@@ -8,7 +8,7 @@ public partial class Workspace
 {
     enum Section
     {
-        Body, Masses, Loads, Belt, Wheel, Arm, Spring
+        Body, Masses, Loads, Belt, Wheel, Arm, Spring, Guide
     }
     Section section;
     Guid? inspected;
@@ -23,8 +23,10 @@ public partial class Workspace
             section = VM.Current == null ? Section.Body : Section.Wheel;
             inspector.Offset = default;
         }
-        if (VM.Current == null && section is Section.Wheel or Section.Arm or Section.Spring)
+        if (VM.Current == null && section is Section.Wheel or Section.Arm or Section.Spring or Section.Guide)
             section = Section.Body;
+        if (section == Section.Guide && VM.Current?.Kind != Kind.Idler)
+            section = Section.Wheel;
         if (VM.Current is { Pivot: null } && section is Section.Arm or Section.Spring)
             section = Section.Wheel;
     }
@@ -75,7 +77,7 @@ public partial class Workspace
             {
                 var label = $"{i + 1:00}   {VM.Lang.WheelName((int)w.Kind)}";
                 branch.Items.Add(Row(w.Id.ToString(), WheelIcon(w), label, () => Navigate(Section.Wheel, w.Id, right),
-                   VM.Selected.Contains(w.Id) && section == Section.Wheel));
+                   VM.Selected.Contains(w.Id) && section is Section.Wheel or Section.Guide));
             }
             branch.Items.Add(Row("belt", "settings", T("Параметры ленты", "Belt parameters"), () =>
             {
