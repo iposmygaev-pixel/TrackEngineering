@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 namespace TrackEngineering;
 
-public class Editor : ObservableObject
+public partial class Editor : ObservableObject
 {
     readonly Stack<Snapshot> undo = new(), redo = new();
     readonly record struct Snapshot(Model Model, bool Right, Guid[] Selected);
@@ -11,7 +11,7 @@ public class Editor : ObservableObject
     {
         get; private set;
     }
-    Model saved;
+    Model? saved;
     public string? Path
     {
         get; private set;
@@ -63,6 +63,8 @@ public class Editor : ObservableObject
     public void CancelTool()
     {
         Adding = null;
+        Tool = DraftTool.None;
+        Pending.Clear();
         PlacingPivot = false;
     }
     public void Select(IEnumerable<Guid> ids, bool toggle = false)
@@ -105,7 +107,15 @@ public class Editor : ObservableObject
     public void Apply(Model next) => Commit(new(next, Right, selection.ToArray()));
     void Commit(Snapshot next)
     {
+        next = next with
+        {
+            Model = UpdateDrawing(next.Model)
+        };
         next.Model.Validate();
+        next = next with
+        {
+            Model = MarkDirectInputs(next.Model)
+        };
         undo.Push(Capture());
         redo.Clear();
         Restore(next);
@@ -181,11 +191,12 @@ public class Editor : ObservableObject
     }
     public void New() => Load(Model.NewLayout(), null, false);
     public void Open(string? path) => Load(path == null ? Model.Demo() : Projects.Read(path), path, path == null);
-    void Load(Model model, string? path, bool demo)
+    public void Recover(string path) => Load(Projects.Read(path), null, false, true);
+    void Load(Model model, string? path, bool demo, bool recovered = false)
     {
         Path = path;
         IsDemo = demo;
-        saved = model;
+        saved = recovered ? null : model;
         undo.Clear();
         redo.Clear();
         Restore(new(model, false, model.Wheels.Take(1).Select(w => w.Id).ToArray()));

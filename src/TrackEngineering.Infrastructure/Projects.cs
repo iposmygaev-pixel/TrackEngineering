@@ -22,9 +22,11 @@ public static class Projects
         foreach (var part in root.GetProperty("Masses").EnumerateArray())
             Require(part, "X", "Y", "Z", "Kg");
         var version = root.GetProperty("Version").GetInt32();
-        if (version is not (1 or 2))
+        if (version is not (1 or 2 or 3))
             throw new InvalidDataException($"Version {version}");
-        if (version == 2)
+        if (version == 3)
+            Require(root, "Brief", "Outline", "Dimensions", "Datum");
+        if (version >= 2)
             Require(root, "RightWheels");
         IEnumerable<JsonElement> wheels = root.GetProperty("Wheels").EnumerateArray();
         if (root.TryGetProperty("RightWheels", out var right) && right.ValueKind != JsonValueKind.Null)
@@ -42,22 +44,22 @@ public static class Projects
                 Require(coil, "X", "Y", "Distance", "Free", "Rate", "Minimum", "Tension");
         }
         var m = root.Deserialize<Model>() ?? throw new InvalidDataException();
-        if (m.Version == 1)
+        if (m.Version < 3)
             m = m with
             {
-                Version = 2
+                Version = 3
             };
         m.Validate();
         return m;
     }
-    public static void Save(string path, Model m)
+    public static void Save(string path, Model m, bool backup = true)
     {
         m.Validate();
         var temp = path + "." + Guid.NewGuid() + ".tmp";
         try
         {
             File.WriteAllText(temp, JsonSerializer.Serialize(m, new JsonSerializerOptions { WriteIndented = true }));
-            if (File.Exists(path))
+            if (backup && File.Exists(path))
                 File.Copy(path, path + ".bak", true);
             File.Move(temp, path, true);
         }

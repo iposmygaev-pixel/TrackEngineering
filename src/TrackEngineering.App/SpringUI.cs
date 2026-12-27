@@ -16,8 +16,8 @@ public partial class Workspace
             return;
         }
         fields.Children.Add(Bar(B(s.Tension ? T("Растяжение", "Tension") : T("Сжатие", "Compression"), () => Set(s with { Tension = !s.Tension })), B(T("Снять", "Remove"), () => Set(null))));
-        Field("Xs", s.X, x => Set(s with { X = x }));
-        Field("Ys", s.Y, x => Set(s with { Y = x }));
+        Field("Xs", s.X - VM.Data.Datum.X, x => Set(s with { X = x + VM.Data.Datum.X }));
+        Field("Ys", s.Y - VM.Data.Datum.Y, x => Set(s with { Y = x + VM.Data.Datum.Y }));
         Field("r", s.Distance, x => Set(s with { Distance = x }));
         Field("l₀", s.Free, x => Set(s with { Free = x }));
         Field("l min", s.Minimum, x => Set(s with { Minimum = x }));

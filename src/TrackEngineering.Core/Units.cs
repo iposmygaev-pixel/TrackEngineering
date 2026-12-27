@@ -2,7 +2,7 @@ namespace TrackEngineering;
 
 public enum Unit
 {
-    Ratio, Millimetre, Metre, Kilogram, Newton, Kilonewton, NewtonPerMm, NewtonPerM, NewtonMetre, MPa, KPa, Degree, Rpm, Kmh, KW
+    Acceleration, Ratio, Millimetre, Metre, Kilogram, Newton, Kilonewton, NewtonPerMm, NewtonPerM, NewtonMetre, MPa, KPa, Degree, Rpm, Kmh, KW
 }
 public static class Units
 {
@@ -14,7 +14,7 @@ public static class Units
         Unit.Degree => Math.PI / 180,
         Unit.Rpm => Math.PI / 30,
         Unit.Kmh => 1 / 3.6,
-        Unit.Ratio or Unit.Metre or Unit.Kilogram or Unit.Newton or Unit.NewtonPerM or Unit.NewtonMetre => 1,
+        Unit.Acceleration or Unit.Ratio or Unit.Metre or Unit.Kilogram or Unit.Newton or Unit.NewtonPerM or Unit.NewtonMetre => 1,
         _ => throw new ArgumentOutOfRangeException(nameof(u))
     };
     public static double SI(this double value, Unit unit) => value * Scale(unit);

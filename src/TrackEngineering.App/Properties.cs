@@ -50,6 +50,13 @@ public partial class Workspace
         fields.Children.Clear();
         var d = VM.Data;
         fields.Children.Add(Label(T("Enter — применить значение", "Enter to apply value")));
+        if (VM.Tool == DraftTool.EditOutline)
+        {
+            VertexProperties();
+            return;
+        }
+        if (d.Datum != default)
+            fields.Children.Add(Label(T("Локальные X, Y", "Local X, Y")));
         if (VM.Current is { } w)
         {
             if (VM.Selected.Count > 1)
@@ -57,8 +64,8 @@ public partial class Workspace
             var kind = new ComboBox { ItemsSource = Enum.GetValues<Kind>().Select(k => VM.Lang.WheelName((int)k)).ToArray(), SelectedIndex = (int)w.Kind, Margin = new(6, 2) };
             kind.SelectionChanged += (_, _) => { if (kind.SelectedIndex >= 0) Execute(() => VM.Change(w with { Kind = (Kind)kind.SelectedIndex })); };
             fields.Children.Add(kind);
-            Field("X", w.X, x => VM.Change(w with { X = x }), locked: w.LockX);
-            Field("Y", w.Y, x => VM.Change(w with { Y = x }), locked: w.LockY);
+            Field("X", w.X - d.Datum.X, x => VM.Change(w with { X = x + d.Datum.X }), locked: w.LockX);
+            Field("Y", w.Y - d.Datum.Y, x => VM.Change(w with { Y = x + d.Datum.Y }), locked: w.LockY);
             fields.Children.Add(Bar(B((w.LockX ? "✓ " : "") + T("Фикс. X", "Lock X"), () => VM.Change(w with { LockX = !w.LockX })), B((w.LockY ? "✓ " : "") + T("Фикс. Y", "Lock Y"), () => VM.Change(w with { LockY = !w.LockY }))));
             Field(T("Диаметр", "Diameter"), 2 * w.Radius, x => VM.Change(w with { Radius = x / 2 }));
             Field(T("Ширина", "Width"), w.Width, x => VM.Change(w with { Width = x }));
@@ -66,8 +73,8 @@ public partial class Workspace
             if (w.Pivot is { } a)
             {
                 fields.Children.Add(Label(T("Балансир", "Arm")));
-                Field("Xa", a.X, x => VM.Change(w with { Pivot = a with { X = x } }));
-                Field("Ya", a.Y, x => VM.Change(w with { Pivot = a with { Y = x } }));
+                Field("Xa", a.X - d.Datum.X, x => VM.Change(w with { Pivot = a with { X = x + d.Datum.X } }));
+                Field("Ya", a.Y - d.Datum.Y, x => VM.Change(w with { Pivot = a with { Y = x + d.Datum.Y } }));
             }
             TextField("m, kg", w.Kg?.ToString("G11"), x => VM.Change(w with { Kg = OptionalValue(x) }));
             TextField("J, kg·m²", w.Inertia?.ToString("G11"), x => VM.Change(w with { Inertia = OptionalValue(x) }));
@@ -82,7 +89,7 @@ public partial class Workspace
             if (VM.Path == null && !VM.IsDemo)
                 fields.Children.Add(new TextBlock { Text = T("Шаблон • начальные размеры и массы приняты как допущения.", "Template • initial dimensions and masses are assumptions."), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new(7, 3) });
             fields.Children.Add(Label(T("Корпус", "Body")));
-            Field("X", b.X, x => VM.Apply(d with { Body = b with { X = x } }));
+            Field("X", b.X - d.Datum.X, x => VM.Apply(d with { Body = b with { X = x + d.Datum.X } }));
             Field(T("Длина", "Length"), b.Length, x => VM.Apply(d with { Body = b with { Length = x } }));
             Field(T("Ширина", "Width"), b.Width, x => VM.Apply(d with { Body = b with { Width = x } }));
             Field(T("Крепления", "Mount spacing"), b.Mounts, x => VM.Apply(d with { Body = b with { Mounts = x } }));
@@ -102,13 +109,14 @@ public partial class Workspace
                     });
                 }
                 Field("m, kg", m.Kg, x => Set(m with { Kg = x }), Unit.Kilogram);
-                Field("X", m.X, x => Set(m with { X = x }));
-                Field("Y", m.Y, x => Set(m with { Y = x }));
+                Field("X", m.X - d.Datum.X, x => Set(m with { X = x + d.Datum.X }));
+                Field("Y", m.Y - d.Datum.Y, x => Set(m with { Y = x + d.Datum.Y }));
                 Field("Z", m.Z, x => Set(m with { Z = x }));
                 if (i > 1)
                     fields.Children.Add(B(T("Удалить компонент", "Remove component"), () => VM.Apply(d with { Masses = d.Masses.Where((_, j) => j != i).ToArray() })));
             }
             fields.Children.Add(B(T("+ Компонент массы", "+ Mass component"), () => VM.Apply(d with { Masses = [.. d.Masses, new Mass(0, 0, 0)] })));
+            LoadingFields();
             BeltFields();
         }
         fields.Children.Add(new TextBlock { Text = T("Допущения примера • размеры колёс, положение верхнего ряда, смещение корпуса и толщина ленты.", "Demo assumptions • wheel sizes, upper centres, body offset and belt thickness."), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new(8) });

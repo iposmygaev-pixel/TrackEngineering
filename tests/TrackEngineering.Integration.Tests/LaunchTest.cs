@@ -25,7 +25,7 @@ public class LaunchTest
         string path = Path.Combine(AppContext.BaseDirectory, "Demo.trackproj");
         var before = File.ReadAllText(path);
         var model = Projects.Read(path);
-        Assert.Equal(2, model.Version);
+        Assert.Equal(3, model.Version);
         Assert.Null(model.RightWheels);
         Assert.Equal(800, MassProperties.Centre(model.Masses).Kg);
         Assert.Equal(before, File.ReadAllText(path));

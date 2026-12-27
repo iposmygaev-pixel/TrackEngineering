@@ -22,9 +22,10 @@ public partial class Workspace : Window
     readonly TreeView tree = new();
     Grid main = null!;
     string T(string ru, string en) => VM.Lang.T(ru, en);
-    public Workspace(Editor? editor = null)
+    public Workspace(Editor? editor = null, SessionStore? store = null)
     {
         VM = editor ?? new Editor();
+        sessions = store;
         Width = 1360;
         Height = 840;
         MinWidth = 960;
@@ -42,6 +43,7 @@ public partial class Workspace : Window
         KeyDown += Shortcuts;
         VM.PropertyChanged += (_, _) => Refresh();
         LayoutUI();
+        AttachSession();
         Closing += (_, e) => { if (VM.Dirty && !discard) { e.Cancel = true; Confirm(() => { discard = true; Close(); }); } };
     }
     bool discard;
@@ -72,7 +74,10 @@ public partial class Workspace : Window
                     FileTypeChoices = [type]
                 }))?.TryGetLocalPath();
                 if (path != null)
+                {
                     VM.Save(path);
+                    sessions?.Remember(path);
+                }
             }
             else
             {
@@ -82,8 +87,7 @@ public partial class Workspace : Window
                 })).FirstOrDefault()?.TryGetLocalPath();
                 if (file != null)
                 {
-                    VM.Open(file);
-                    View.Fit();
+                    OpenPath(file, false);
                 }
             }
         }
@@ -122,8 +126,14 @@ public partial class Workspace : Window
         }
         void Group(string title, params MenuItem[] items) => menu.Items.Add(new MenuItem { Header = title, ItemsSource = items });
         Group(T("Файл", "File"), Item(T("Новый проект", "New project"), () => NewProject(false)), Item(T("Демопроект", "Demo project"), () => NewProject(true)), Item(T("Открыть…", "Open…"), () => Confirm(() => FileAction(false))), Item(T("Сохранить", "Save"), () => FileAction(true)), Item(T("Сохранить как…", "Save as…"), () => FileAction(true, true)));
+        if (sessions != null)
+            Group(T("Сеанс", "Session"), Item(T("Недавние проекты…", "Recent projects…"), () => ShowFiles(false)), Item(T("Восстановление…", "Recovery…"), () => ShowFiles(true)));
         Group(T("Правка", "Edit"), Item(T("Отменить", "Undo"), () => VM.Undo()), Item(T("Повторить", "Redo"), () => VM.Undo(true)), Item(T("Выделить всё", "Select all"), SelectAll), Item(T("Копировать", "Copy"), VM.Copy), Item(T("Вставить +50 мм", "Paste +50 mm"), () => VM.Paste()), Item(T("Зеркальная копия", "Mirror copy"), () => VM.Paste(true)), Item(T("Удалить", "Delete"), VM.Delete));
         Group(T("Вид", "View"), Item(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), Item(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), Item(T("Спереди", "Front"), () => View.SetPlane(Plane.Front)), Item(T("Дерево", "Tree"), () => Toggle(0)), Item(T("Свойства", "Properties"), () => Toggle(4)), Item(T("Результаты", "Results"), () => Toggle(-1)), Item(T("Сброс панелей", "Reset layout"), ResetPanels), Item(T("Тема", "Theme"), () => { View.Dark = !View.Dark; RequestedThemeVariant = View.Dark ? ThemeVariant.Dark : ThemeVariant.Light; View.InvalidateVisual(); }));
+        Group(T("Слои", "Layers"), Item(T("Корпус", "Body"), () => { View.BodyVisible = !View.BodyVisible; View.InvalidateVisual(); }),
+            Item(T("Массы", "Masses"), () => { View.ShowMasses = !View.ShowMasses; View.InvalidateVisual(); }),
+            Item(T("Размеры", "Dimensions"), () => { View.ShowDimensions = !View.ShowDimensions; View.InvalidateVisual(); }),
+            Item(T("Обвод", "Track"), () => { View.ShowTrack = !View.ShowTrack; View.InvalidateVisual(); }));
         Group("RU / EN", Item("Русский", () => Language(false)), Item("English", () => Language(true)));
         DockPanel.SetDock(menu, Dock.Top);
         root.Children.Add(menu);
@@ -135,6 +145,8 @@ public partial class Workspace : Window
         Tab(T("Борта и виды", "Sides and views"), Bar(
             B(T("Разделить", "Split"), VM.SplitSides), B(T("Левый", "Left"), () => VM.SwitchSide(false)), B(T("Правый", "Right"), () => VM.SwitchSide(true)), B(T("Симметрия…", "Symmetry…"), ConfirmSymmetry),
             B(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), B(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), B(T("Спереди", "Front"), () => View.SetPlane(Plane.Front))));
+        DrawingTab(Tab);
+        Tab(T("Данные", "Inputs"), Bar(B(T("Техническое задание…", "Design specification…"), ShowBrief), B(T("Загрузки", "Loads"), () => VM.Select([]))));
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(tabs);
         var footer = new DockPanel { Background = new SolidColorBrush(Color.Parse("#144776")), Height = 28 };
@@ -241,6 +253,8 @@ public partial class Workspace : Window
         status.Text = VM.Adding == null ? T("Готово", "Ready") : T("Укажите центр на чертеже • ПКМ для отмены", "Click centre • right click to cancel");
         if (VM.PlacingPivot)
             status.Text = T("Укажите неподвижную ось балансира • Esc для отмены", "Click the arm pivot • Esc to cancel");
+        if (VM.Tool != DraftTool.None)
+            status.Text = ToolHint();
         tree.Items.Clear();
         TreeViewItem Node(string text, Guid? id = null, bool? right = null)
         {
@@ -252,6 +266,9 @@ public partial class Workspace : Window
         }
         var root = Node(T("Проект", "Project"));
         tree.Items.Add(root);
+        var briefNode = new TreeViewItem { Header = T("Техническое задание", "Specification"), FontSize = 13 };
+        briefNode.Tapped += (_, e) => { e.Handled = true; ShowBrief(); };
+        root.Items.Add(briefNode);
         root.Items.Add(Node(T("Корпус и массы", "Body and masses")));
         void AddSide(string name, Wheel[] wheels, bool right)
         {
@@ -272,6 +289,7 @@ public partial class Workspace : Window
         output.Children.Add(Label($"Σ m   {m.Kg:F2} kg       |       Xc   {m.X * 1000:F3} mm       Yc   {m.Y * 1000:F3} mm       Zc   {m.Z * 1000:F3} mm"));
         if (d.Wheels.Length == 0 && d.RightWheels == null)
             output.Children.Add(Label(T("Добавьте каток на вкладке «Главная», затем задайте точные размеры в свойствах.", "Use + Wheel on Home, then enter exact dimensions in Properties.")));
+        DimensionResults();
         Results();
         Properties();
         View.InvalidateVisual();

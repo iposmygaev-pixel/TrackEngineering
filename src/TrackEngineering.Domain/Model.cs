@@ -19,8 +19,18 @@ public record Body(double X = -.3, double Length = 1.6, double Width = 1.15, dou
 public record Belt(double Gauge = .88, double Width = .25, double Pitch = .05, int Teeth = 10, int? Links = null, double Cord = .008, double Thickness = .016);
 public record Requirements(double Speed = 14 / 3.6, double WorkMin = 10 / 3.6, double WorkMax = 12 / 3.6, double Acceleration = 2,
     double Up = 35 * Math.PI / 180, double Down = 30 * Math.PI / 180, double Side = 20 * Math.PI / 180, double Wall = .2, double Gap = .2, double Safety = 1.5);
-public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Requirements Requirements, int Version = 2, string Kernel = "0.4", Wheel[]? RightWheels = null)
+public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Requirements Requirements, int Version = 3, string Kernel = "0.4", Wheel[]? RightWheels = null)
 {
+    public Specification Brief { get; init; } = new();
+    public Vertex[]? Outline
+    {
+        get; init;
+    }
+    public Dimension[] Dimensions { get; init; } = [];
+    public XY Datum
+    {
+        get; init;
+    }
     public static Model NewLayout() => new(new(), new(), [new(500, .45, .35), new(0, .45, .7)], [], new());
 
     public static Model Demo()
@@ -35,7 +45,7 @@ public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Require
     }
     public void Validate()
     {
-        if (Version != 2 || Body is null || Belt is null || Requirements is null || Masses is not { Length: > 0 }
+        if (Version != 3 || Body is null || Belt is null || Requirements is null || Masses is not { Length: > 0 }
            || Wheels is null || Wheels.Length > 256 || Masses.Any(m => m is null || m.Kg < 0) || !(Masses.Sum(m => m.Kg) > 0)
            || RightWheels is { Length: > 256 } || Wheels.Concat(RightWheels ?? []).Any(w => w is null || w.Id == Guid.Empty || !Enum.IsDefined(w.Kind) || w.Radius <= 0 || w.Width <= 0 || w.K < 0 || w.Kg < 0 || w.Inertia < 0
                || w.Spring != null && (w.Pivot == null || !w.Spring.Valid) || w.Pivot is { } p && (p.Min > p.Max || p.X == w.X && p.Y == w.Y))
@@ -44,5 +54,13 @@ public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Require
            || Requirements.Up >= Math.PI / 2 || Requirements.Down >= Math.PI / 2 || Belt.Cord < 0 || Belt.Thickness < Belt.Cord || Belt.Pitch <= 0 || Belt.Links <= 0
            || Belt.Width <= 0 || Belt.Gauge <= 0 || Belt.Teeth < 3 || Body.Length <= 0 || Body.Height <= 0 || Body.Width <= 0 || Body.Clearance < 0)
             throw new InvalidDataException("Проверьте параметры / Invalid model");
+        if (Brief == null)
+            throw new InvalidDataException("ТЗ / Specification");
+        Brief.Validate(this);
+        if (Outline != null)
+            OutlineGeometry.Validate(Outline, Body);
+        if (!Datum.Finite || Dimensions == null || Dimensions.Any(d => d == null || d.Id == Guid.Empty || d.Points.Any(p => p == null || p.Resolve(this) == null))
+           || Dimensions.DistinctBy(d => d.Id).Count() != Dimensions.Length)
+            throw new InvalidDataException("Размер / Dimension");
     }
 }

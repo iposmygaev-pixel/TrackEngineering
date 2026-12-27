@@ -13,6 +13,7 @@ public partial class Viewport
         var stroke = ColorOf(Dark ? "#60dbce" : "#147c79");
         var belt = new Pen(ColorOf("#50387882"), Math.Max(1, b.Thickness * scale));
         var pen = new Pen(stroke, 1.6);
+        if (ShowTrack)
         foreach (var s in Envelope.Wrap(wheels, b.Cord))
         {
             var a = s.Arc;

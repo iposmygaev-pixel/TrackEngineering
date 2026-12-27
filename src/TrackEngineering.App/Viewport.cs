@@ -18,6 +18,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     public void Cancel()
     {
         captured?.Capture(null);
+        vertex = null;
+        cursor = null;
         group = null;
         marquee = null;
         drag = preview = null;
@@ -77,6 +79,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     void Info(Point p)
     {
         var a = World(p);
+        if (plane == Plane.Side)
+            a = new Point(a.X - vm.Data.Datum.X, a.Y - vm.Data.Datum.Y);
         var axes = plane switch
         {
             Plane.Side => "XY",
@@ -99,14 +103,36 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         }
         if (!a.Properties.IsLeftButtonPressed)
         {
-            vm.CancelTool();
-            vm.Refresh();
+            if (vm.Tool != DraftTool.None || vm.Adding != null || vm.PlacingPivot)
+            {
+                vm.CancelTool();
+                vm.Refresh();
+            }
+            else
+                OpenActions();
             return;
         }
         if (plane != Plane.Side)
             return;
         try
         {
+            if (vm.Tool == DraftTool.EditOutline && vm.Data.Outline is { } outline)
+            {
+                vertex = Array.FindIndex(outline, v => ((Vector)(Pixel(v.Point) - start)).Length < 10);
+                if (vertex >= 0)
+                {
+                    cursor = start;
+                    Capture(e);
+                }
+                else
+                    vertex = null;
+                return;
+            }
+            if (vm.Tool != DraftTool.None)
+            {
+                vm.Pick(PickPoint(start));
+                return;
+            }
             if (vm.Adding is { } kind)
             {
                 var point = Snap(World(start));
@@ -151,9 +177,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     {
         if (vm.ObjectSnap)
         {
-            var b = vm.Data.Body;
-            var points = new List<Point>{new(b.X,b.Clearance),new(b.X+b.Length,b.Clearance),
-                new(b.X,b.Clearance+b.Height),new(b.X+b.Length,b.Clearance+b.Height)};
+            var points = OutlineGeometry.Points(vm.Data).Select(q => new Point(q.X, q.Y)).ToList();
             foreach (var w in vm.Wheels)
             {
                 if (moving && vm.Selected.Contains(w.Id))
@@ -166,7 +190,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             if (((Vector)(nearest - p)).Length * scale <= 8)
                 return nearest;
         }
-        return vm.Snap ? new(Math.Round(p.X * 100) / 100, Math.Round(p.Y * 100) / 100) : p;
+        var zero = vm.Data.Datum;
+        return vm.Snap ? new(zero.X + Math.Round((p.X - zero.X) * 100) / 100, zero.Y + Math.Round((p.Y - zero.Y) * 100) / 100) : p;
     }
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -174,6 +199,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         Info(p);
         if (panning)
             origin = pan + (p - start);
+        else if (vertex.HasValue || vm.Tool != DraftTool.None)
+            cursor = Pixel(PickPoint(p).Resolve(vm.Data)!.Value);
         else if (marquee != null)
             marquee = new Rect(start, p).Normalize();
         else if (drag is { } w)
@@ -196,12 +223,19 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     {
         if (captured != e.Pointer)
             return;
+        var index = vertex;
+        var point = cursor;
         var changes = group;
         var box = marquee;
         e.Pointer.Capture(null);
         try
         {
-            if (changes != null)
+            if (index.HasValue && point is { } pixel && pixel != start)
+            {
+                var world = World(pixel);
+                vm.ChangeVertex(index.Value, new(world.X, world.Y));
+            }
+            else if (changes != null)
                 vm.ChangeMany(changes);
             else if (box is { } rect)
                 vm.Select(vm.Wheels.Where(w => rect.Contains(Screen(w.X, w.Y))).Select(w => w.Id), additive);
@@ -217,7 +251,6 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
     static SolidColorBrush ColorOf(string hex) => new(Color.Parse(hex));
     public override void Render(DrawingContext c)
     {
-        var b = vm.Data.Body;
         var ink = ColorOf(Dark ? "#bed3e5" : "#405970");
         var accent = ColorOf(Dark ? "#53bcff" : "#0073c5");
         var light = ColorOf(Dark ? "#202a34" : "#fbfcfe");
@@ -232,9 +265,10 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             while (step > 65)
                 step /= 2;
             var grid = ColorOf(Dark ? "#2c3845" : "#e6ecf2");
-            for (double x = origin.X % step; x < Bounds.Width; x += step)
+            var gridZero = plane == Plane.Side ? Pixel(vm.Data.Datum) : origin;
+            for (double x = gridZero.X % step; x < Bounds.Width; x += step)
                 Line(new(x, 0), new(x, Bounds.Height), grid);
-            for (double y = origin.Y % step; y < Bounds.Height; y += step)
+            for (double y = gridZero.Y % step; y < Bounds.Height; y += step)
                 Line(new(0, y), new(Bounds.Width, y), grid);
         }
         if (plane != Plane.Side)
@@ -243,8 +277,8 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             return;
         }
         Line(new(0, origin.Y), new(Bounds.Width, origin.Y), ink, 1.5);
-        var r = new Rect(Screen(b.X, b.Clearance + b.Height), Screen(b.X + b.Length, b.Clearance));
-        c.DrawRectangle(ColorOf(Dark ? "#803b5267" : "#99d6e5f1"), new Pen(ink, 1.5), r);
+        if (BodyVisible)
+            DrawBody(c, ink);
         var ws = vm.Wheels.Select(w => group?.FirstOrDefault(t => t.Id == w.Id) ?? (preview?.Id == w.Id ? preview : w)).ToArray();
         foreach (var w in ws)
         {
@@ -280,7 +314,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 Text(p + new Vector(-10, 10), $"{Array.IndexOf(ws, w) + 1:00}", ink);
         }
         var road = ws.Where(w => w.Kind == Kind.Road).OrderBy(w => w.X).ToArray();
-        if (road.Length > 1)
+        if (ShowDimensions && road.Length > 1)
         {
             var a = Screen(road.First().X, 0) + new Vector(0, 30);
             var z = Screen(road.Last().X, 0) + new Vector(0, 30);
@@ -289,24 +323,28 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 Line(p - new Vector(0, 25), p + new Vector(0, 6), accent);
             Text(a + new Vector((z.X - a.X) / 2 - 25, 3), $"{(z.X - a.X) * 1000 / scale:F1} mm", accent);
         }
-        var m = MassProperties.Centre(vm.Data.Masses);
-        foreach (var (i, part) in vm.Data.Masses.Select((item, index) => (index, item)))
+        if (ShowMasses)
         {
-            if (part.Kg <= 0)
-                continue;
-            var centre = Screen(part.X, part.Y);
-            c.DrawEllipse(light, new Pen(ink), centre, 4, 4);
-            if (Result == null && (part.X != m.X || part.Y != m.Y))
-                Text(centre + new Vector(8, -20), $"m{i + 1}   {part.Kg:G5} kg", ink);
+            var m = MassProperties.Centre(vm.Data.Masses);
+            foreach (var (i, part) in vm.Data.Masses.Select((item, index) => (index, item)))
+            {
+                if (part.Kg <= 0)
+                    continue;
+                var centre = Screen(part.X, part.Y);
+                c.DrawEllipse(light, new Pen(ink), centre, 4, 4);
+                if (Result == null && (part.X != m.X || part.Y != m.Y))
+                    Text(centre + new Vector(8, -20), $"m{i + 1}   {part.Kg:G5} kg", ink);
+            }
+            var g = Screen(m.X, m.Y);
+            var orange = ColorOf("#df7024");
+            c.DrawEllipse(light, new Pen(orange, 2), g, 8, 8);
+            Line(g - new Vector(13, 0), g + new Vector(13, 0), orange, 2);
+            Line(g - new Vector(0, 13), g + new Vector(0, 13), orange, 2);
+            Text(g + new Vector(15, -18), $"{vm.Lang.T("ЦМ", "CG")}   {m.Kg:G5} kg", ink);
         }
-        var g = Screen(m.X, m.Y);
-        var orange = ColorOf("#df7024");
-        c.DrawEllipse(light, new Pen(orange, 2), g, 8, 8);
-        Line(g - new Vector(13, 0), g + new Vector(13, 0), orange, 2);
-        Line(g - new Vector(0, 13), g + new Vector(0, 13), orange, 2);
-        Text(g + new Vector(15, -18), $"{vm.Lang.T("ЦМ", "CG")}   {m.Kg:G5} kg", ink);
         Text(new(14, 12), vm.Lang.T("ВИД СБОКУ    /    X–Y", "SIDE VIEW    /    X–Y"), ink);
         Extra(c, ws);
+        DrawDimensions(c, accent, light, ws);
         if (marquee is { } rect)
             c.DrawRectangle(ColorOf("#2074b8ff"), new Pen(accent), rect);
     }

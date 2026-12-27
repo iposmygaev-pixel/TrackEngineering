@@ -80,6 +80,40 @@ public class EditorTest
             vm.Undo();
             vm.Undo();
             Assert.False(vm.Dirty);
+            var tools = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(blank).OfType<Avalonia.Controls.TabControl>().Single();
+            tools.SelectedIndex = 6;
+            blank.CaptureRenderedFrame()?.Dispose();
+            Command("Контур");
+            Click(0, .2);
+            Click(1, .2);
+            Click(.9, .6);
+            Click(0, .5);
+            Command("Замкнуть");
+            Assert.Equal(4, vm.Data.Outline!.Length);
+            Command("Расстояние");
+            Click(0, .2);
+            Click(1, .2);
+            Assert.Equal(AnchorKind.Vertex, vm.Data.Dimensions.Single().A.Kind);
+            Command("Угол");
+            Click(0, .2);
+            Click(1, .2);
+            Click(.9, .6);
+            Assert.Equal(2, vm.Data.Dimensions.Length);
+            using var drawing = blank.CaptureRenderedFrame();
+            if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } shot)
+                drawing!.Save(Path.Combine(Path.GetDirectoryName(shot)!, "drawing.png"));
+            vm.Undo();
+            vm.Undo();
+            vm.Undo();
+            tools.SelectedIndex = 7;
+            blank.CaptureRenderedFrame()?.Dispose();
+            Command("Техническое задание…");
+            var dialog = blank.OwnedWindows.Single();
+            dialog.CaptureRenderedFrame()?.Dispose();
+            using var brief = dialog.CaptureRenderedFrame();
+            if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } location)
+                brief!.Save(Path.Combine(Path.GetDirectoryName(location)!, "brief.png"));
+            dialog.Close();
             blank.Close();
         }, default);
     }
