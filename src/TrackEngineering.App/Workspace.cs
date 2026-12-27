@@ -257,7 +257,7 @@ public partial class Workspace : Window
         {
             var side = Node(name, null, right);
             root.Items.Add(side);
-            foreach (var (index, w) in wheels.Index())
+            foreach (var (index, w) in wheels.Select((item, index) => (index, item)))
             {
                 var n = Node($"{index + 1:00}   {VM.Lang.WheelName((int)w.Kind)}", w.Id, right);
                 side.Items.Add(n);

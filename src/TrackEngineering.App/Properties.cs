@@ -89,7 +89,7 @@ public partial class Workspace
             Field(T("Колея", "Gauge"), d.Belt.Gauge, x => VM.Apply(d with { Belt = d.Belt with { Gauge = x } }));
             Field(T("Высота", "Height"), b.Height, x => VM.Apply(d with { Body = b with { Height = x } }));
             Field(T("Клиренс", "Clearance"), b.Clearance, x => VM.Apply(d with { Body = b with { Clearance = x } }));
-            foreach (var (i, m) in d.Masses.Index())
+            foreach (var (i, m) in d.Masses.Select((item, index) => (index, item)))
             {
                 fields.Children.Add(Label(i == 0 ? T("Машина", "Vehicle") : i == 1 ? T("Груз", "Payload") : T("Компонент ", "Component ") + (i + 1)));
                 void Set(Mass mass)

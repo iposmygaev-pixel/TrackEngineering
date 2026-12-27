@@ -72,7 +72,7 @@ public partial class Viewport
         if (Result is not { } r || preview != null)
             return;
         var high = r.State.Forces.Max();
-        foreach (var (i, w) in r.Wheels.Index())
+        foreach (var (i, w) in r.Wheels.Select((item, index) => (index, item)))
         {
             var f = r.State.Forces[i];
             var p = Screen(w.X, w.Y);

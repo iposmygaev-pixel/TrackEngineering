@@ -4,12 +4,12 @@
 
 ## Запуск в IDE
 
-Установите [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) под архитектуру компьютера. Для Mac с Apple Silicon выберите Arm64, для Intel и Windows 11 x64 выберите x64. Откройте **TrackEngineering.sln** и дождитесь восстановления пакетов.
+Для Visual Studio 2026 и Rider установите [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) под архитектуру компьютера. Для Mac с Apple Silicon выберите Arm64, для Intel и Windows 11 x64 выберите x64. Откройте **TrackEngineering.sln** и дождитесь восстановления пакетов.
 
 | IDE | Как запустить |
 |---|---|
 | Rider на macOS и Windows | Выберите профиль в списке Run/Debug и нажмите Run или Debug. Если профили отсутствуют, откройте контекстное меню файла Properties/launchSettings.json в проекте App и выберите Generate Configurations. |
-| Visual Studio 2026 на Windows | Назначьте TrackEngineering.App запускаемым проектом через Set as Startup Project. Выберите профиль рядом с зелёной стрелкой и нажмите F5. |
+| Visual Studio 2026 или [2022](#visual-studio-2022) на Windows | Назначьте TrackEngineering.App запускаемым проектом через Set as Startup Project. Выберите профиль рядом с зелёной стрелкой и нажмите F5. |
 
 Обе IDE читают общий файл [launchSettings.json](src/TrackEngineering.App/Properties/launchSettings.json). Профили работают в Debug и Release.
 
@@ -45,3 +45,7 @@ dotnet publish src/TrackEngineering.App -r osx-x64 --self-contained true -c Rele
 ```
 
 Результат находится в каталоге publish соответствующей платформы. На macOS это исполняемый файл без упаковки в .app и нотариального заверения. Для запуска из IDE публикация не требуется.
+
+## Visual Studio 2022
+
+В Visual Studio 2022 версии 17.8 и новее с рабочей нагрузкой «Разработка классических приложений .NET» установите [SDK .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0). Для последней линии SDK 8.0.4xx используйте VS 17.11+ или обновите VS 2022 до последней версии. При работе через MSBuild 17 все проекты автоматически собираются для net8.0. При отсутствии среды выполнения 8 допустим запуск на следующей доступной основной версии. Visual Studio 2026 и CLI с SDK 10 используют net10.0. Оба профиля общие.

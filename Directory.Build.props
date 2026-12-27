@@ -1,8 +1,12 @@
 <Project>
-<PropertyGroup>
-<TargetFramework>net10.0</TargetFramework>
-<ImplicitUsings>enable</ImplicitUsings>
-<Nullable>enable</Nullable>
-<RootNamespace>TrackEngineering</RootNamespace>
-</PropertyGroup>
+  <PropertyGroup>
+    <!-- MSBuild 17 (VS 2022) cannot target .NET 10. Use one TFM for the whole graph. -->
+    <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(MSBuildVersion)', '18.0'))">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net8.0</TargetFramework>
+    <!-- Allow a developer with only SDK/runtime 9 installed to run the compatibility build. -->
+    <RollForward Condition="'$(TargetFramework)' == 'net8.0'">Major</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>TrackEngineering</RootNamespace>
+  </PropertyGroup>
 </Project>

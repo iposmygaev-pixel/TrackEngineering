@@ -290,7 +290,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
             Text(a + new Vector((z.X - a.X) / 2 - 25, 3), $"{(z.X - a.X) * 1000 / scale:F1} mm", accent);
         }
         var m = MassProperties.Centre(vm.Data.Masses);
-        foreach (var (i, part) in vm.Data.Masses.Index())
+        foreach (var (i, part) in vm.Data.Masses.Select((item, index) => (index, item)))
         {
             if (part.Kg <= 0)
                 continue;

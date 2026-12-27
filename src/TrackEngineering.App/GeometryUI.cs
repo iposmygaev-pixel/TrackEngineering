@@ -103,7 +103,7 @@ public partial class Workspace
         foreach (var (a, z) in Envelope.Overlaps(ws))
             output.Children.Add(Label(T("Пересечение проекций", "Projected overlap") + $"   {Array.IndexOf(ws, a) + 1} / {Array.IndexOf(ws, z) + 1}"));
         Solve();
-        foreach (var (i, s) in path.Index())
+        foreach (var (i, s) in path.Select((item, index) => (index, item)))
             output.Children.Add(Label($"#{i + 1}     W{Array.IndexOf(ws, s.Arc.Wheel) + 1}     φ = {s.Arc.Sweep.In(Unit.Degree):F2}°     ⌒ {s.Arc.Sweep * s.Arc.Radius * 1000:F2} mm      ─ {s.Straight * 1000:F2} mm"));
     }
     partial void Solve();
