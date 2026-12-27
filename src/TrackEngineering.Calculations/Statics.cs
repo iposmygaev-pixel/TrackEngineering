@@ -25,15 +25,15 @@ public static class Statics
         {
             double a = 0, b = 0;
             for (int i = 0; i < x.Length; i++)
-            if (active[i])
-            {
-                a += k[i];
-                b += k[i] * u[i];
-            }
+                if (active[i])
+                {
+                    a += k[i];
+                    b += k[i] * u[i];
+                }
             double mean = b / a, j = 0;
             for (int i = 0; i < x.Length; i++)
-            if (active[i])
-                j += k[i] * Math.Pow(u[i] - mean, 2);
+                if (active[i])
+                    j += k[i] * Math.Pow(u[i] - mean, 2);
             if (!(j > 0))
                 throw new InvalidOperationException("J = 0");
             double slope = -load * mean / j, h = load / a;

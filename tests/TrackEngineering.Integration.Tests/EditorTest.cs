@@ -46,6 +46,41 @@ public class EditorTest
             w.Language(false);
             w.CaptureRenderedFrame()?.Dispose();
             w.Close();
+            var vm = Editor.Start(["--new"]);
+            var blank = new Workspace(vm);
+            blank.Show();
+            blank.CaptureRenderedFrame()?.Dispose();
+            using var fresh = blank.CaptureRenderedFrame();
+            if (Environment.GetEnvironmentVariable("TRACK_SCREEN") is { } screenshot)
+                fresh!.Save(Path.Combine(Path.GetDirectoryName(screenshot)!, "blank.png"));
+            void Command(string name)
+            {
+                var action = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(blank).OfType<Avalonia.Controls.Button>().First(b => b.Content as string == name);
+                action.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            }
+            void Click(double x, double y)
+            {
+                var pos = blank.View.TranslatePoint(blank.View.Screen(x, y), blank)!.Value;
+                blank.MouseDown(pos, MouseButton.Left);
+                blank.MouseUp(pos, MouseButton.Left);
+                blank.CaptureRenderedFrame()?.Dispose();
+            }
+            Command("+ Каток");
+            Click(.3, .116);
+            Assert.Single(vm.Wheels);
+            Command("Балансир ±");
+            Click(.15, .116);
+            Assert.NotNull(vm.Current!.Pivot);
+            Assert.InRange(Lever.From(vm.Current).Length, .145, .155);
+            blank.View.SetPlane(Plane.Front);
+            blank.CaptureRenderedFrame()?.Dispose();
+            blank.View.SetPlane(Plane.Top);
+            blank.CaptureRenderedFrame()?.Dispose();
+            blank.View.SetPlane(Plane.Side);
+            vm.Undo();
+            vm.Undo();
+            Assert.False(vm.Dirty);
+            blank.Close();
         }, default);
     }
     [Fact]

@@ -16,6 +16,8 @@ public static class Study
     }
     public static CheckResult Check(Model d, CheckCase test)
     {
+        if (d.RightWheels != null)
+            throw new ArgumentException("L ≠ R");
         var m = MassProperties.Centre(d.Masses);
         var wheels = d.Wheels.Where(w => w.Kind == Kind.Road).OrderBy(w => w.X).ToArray();
         if (Math.Abs(test.Angle) >= Math.PI / 2 || m.Y <= 0 || Math.Abs(m.Z) > 1e-10)

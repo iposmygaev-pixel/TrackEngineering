@@ -24,17 +24,17 @@ public static class Envelope
             throw new ArgumentException(nameof(offset));
         var angles = new List<double> { 0, Math.Tau };
         for (int i = 0; i < wheels.Length; i++)
-        for (int j = 0; j < i; j++)
-        {
-            var a = wheels[i];
-            var b = wheels[j];
-            double dx = b.X - a.X, dy = b.Y - a.Y, d = double.Hypot(dx, dy), delta = a.Radius - b.Radius;
-            if (d <= Math.Abs(delta))
-                continue;
-            double phi = Math.Atan2(dy, dx), alpha = Math.Acos(delta / d);
-            angles.Add((phi + alpha + Math.Tau) % Math.Tau);
-            angles.Add((phi - alpha + Math.Tau) % Math.Tau);
-        }
+            for (int j = 0; j < i; j++)
+            {
+                var a = wheels[i];
+                var b = wheels[j];
+                double dx = b.X - a.X, dy = b.Y - a.Y, d = double.Hypot(dx, dy), delta = a.Radius - b.Radius;
+                if (d <= Math.Abs(delta))
+                    continue;
+                double phi = Math.Atan2(dy, dx), alpha = Math.Acos(delta / d);
+                angles.Add((phi + alpha + Math.Tau) % Math.Tau);
+                angles.Add((phi - alpha + Math.Tau) % Math.Tau);
+            }
         angles.Sort();
         var arcs = new List<Arc>();
         for (int i = 1; i < angles.Count; i++)
@@ -65,12 +65,12 @@ public static class Envelope
     public static IEnumerable<(Wheel, Wheel)> Overlaps(Wheel[] wheels)
     {
         for (int i = 0; i < wheels.Length; i++)
-        for (int j = 0; j < i; j++)
-        {
-            var a = wheels[i];
-            var b = wheels[j];
-            if (double.Hypot(a.X - b.X, a.Y - b.Y) < a.Radius + b.Radius)
-                yield return (a, b);
-        }
+            for (int j = 0; j < i; j++)
+            {
+                var a = wheels[i];
+                var b = wheels[j];
+                if (double.Hypot(a.X - b.X, a.Y - b.Y) < a.Radius + b.Radius)
+                    yield return (a, b);
+            }
     }
 }

@@ -9,7 +9,10 @@ namespace TrackEngineering;
 
 public partial class Workspace : Window
 {
-    public Editor VM { get; } = new();
+    public Editor VM
+    {
+        get;
+    }
     public Viewport View
     {
         get;
@@ -19,8 +22,9 @@ public partial class Workspace : Window
     readonly TreeView tree = new();
     Grid main = null!;
     string T(string ru, string en) => VM.Lang.T(ru, en);
-    public Workspace()
+    public Workspace(Editor? editor = null)
     {
+        VM = editor ?? new Editor();
         Width = 1360;
         Height = 840;
         MinWidth = 960;
@@ -32,8 +36,10 @@ public partial class Workspace : Window
         DataContext = VM;
         View = new(VM, s => status.Text = s)
         {
-            ClipToBounds = true
+            ClipToBounds = true,
+            Focusable = true
         };
+        KeyDown += Shortcuts;
         VM.PropertyChanged += (_, _) => Refresh();
         LayoutUI();
         Closing += (_, e) => { if (VM.Dirty && !discard) { e.Cancel = true; Confirm(() => { discard = true; Close(); }); } };
@@ -111,20 +117,24 @@ public partial class Workspace : Window
         MenuItem Item(string title, Action fn)
         {
             var i = new MenuItem { Header = title };
-            i.Click += (_, _) => fn();
+            i.Click += (_, _) => Execute(fn);
             return i;
         }
         void Group(string title, params MenuItem[] items) => menu.Items.Add(new MenuItem { Header = title, ItemsSource = items });
-        Group(T("Файл", "File"), Item(T("Новый из примера", "New from demo"), () => Confirm(() => { VM.Open(null); View.Fit(); })), Item(T("Открыть…", "Open…"), () => Confirm(() => FileAction(false))), Item(T("Сохранить", "Save"), () => FileAction(true)), Item(T("Сохранить как…", "Save as…"), () => FileAction(true, true)));
-        Group(T("Вид", "View"), Item(T("Дерево", "Tree"), () => Toggle(0)), Item(T("Свойства", "Properties"), () => Toggle(4)), Item(T("Результаты", "Results"), () => Toggle(-1)), Item(T("Сброс панелей", "Reset layout"), ResetPanels), Item(T("Тема", "Theme"), () => { View.Dark = !View.Dark; RequestedThemeVariant = View.Dark ? ThemeVariant.Dark : ThemeVariant.Light; View.InvalidateVisual(); }));
+        Group(T("Файл", "File"), Item(T("Новый проект", "New project"), () => NewProject(false)), Item(T("Демопроект", "Demo project"), () => NewProject(true)), Item(T("Открыть…", "Open…"), () => Confirm(() => FileAction(false))), Item(T("Сохранить", "Save"), () => FileAction(true)), Item(T("Сохранить как…", "Save as…"), () => FileAction(true, true)));
+        Group(T("Правка", "Edit"), Item(T("Отменить", "Undo"), () => VM.Undo()), Item(T("Повторить", "Redo"), () => VM.Undo(true)), Item(T("Выделить всё", "Select all"), SelectAll), Item(T("Копировать", "Copy"), VM.Copy), Item(T("Вставить +50 мм", "Paste +50 mm"), () => VM.Paste()), Item(T("Зеркальная копия", "Mirror copy"), () => VM.Paste(true)), Item(T("Удалить", "Delete"), VM.Delete));
+        Group(T("Вид", "View"), Item(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), Item(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), Item(T("Спереди", "Front"), () => View.SetPlane(Plane.Front)), Item(T("Дерево", "Tree"), () => Toggle(0)), Item(T("Свойства", "Properties"), () => Toggle(4)), Item(T("Результаты", "Results"), () => Toggle(-1)), Item(T("Сброс панелей", "Reset layout"), ResetPanels), Item(T("Тема", "Theme"), () => { View.Dark = !View.Dark; RequestedThemeVariant = View.Dark ? ThemeVariant.Dark : ThemeVariant.Light; View.InvalidateVisual(); }));
         Group("RU / EN", Item("Русский", () => Language(false)), Item("English", () => Language(true)));
         DockPanel.SetDock(menu, Dock.Top);
         root.Children.Add(menu);
         var tabs = new TabControl { Height = 78 };
         void Tab(string title, Control panel) => tabs.Items.Add(new TabItem { Header = title, FontSize = 15, Content = panel, Padding = new(12, 5) });
-        Tab(T("Главная", "Home"), Bar(B(T("Открыть", "Open"), () => Confirm(() => FileAction(false))), B(T("Сохранить", "Save"), () => FileAction(true)), B(T("↶  Отменить", "↶  Undo"), () => VM.Undo()), B(T("↷  Повторить", "↷  Redo"), () => VM.Undo(true)), B(T("Вписать", "Fit"), View.Fit), B(T("+ Каток", "+ Wheel"), () => Add(Kind.Road)), B(T("Балансир ±", "Arm ±"), ArmToggle)));
-        Tab(T("Компоновка", "Layout"), Bar(B(T("Сетка", "Grid"), () => { VM.Grid = !VM.Grid; View.InvalidateVisual(); }), B(T("Привязка 10 мм", "Snap 10 mm"), () => { VM.Snap = !VM.Snap; Refresh(); }), B(T("Удалить", "Delete"), VM.Delete), B(T("Вписать", "Fit"), View.Fit)));
+        Tab(T("Главная", "Home"), Bar(B(T("Новый", "New"), () => NewProject(false)), B(T("Открыть", "Open"), () => Confirm(() => FileAction(false))), B(T("Сохранить", "Save"), () => FileAction(true)), B(T("↶  Отменить", "↶  Undo"), () => VM.Undo()), B(T("↷  Повторить", "↷  Redo"), () => VM.Undo(true)), B(T("Вписать", "Fit"), View.Fit), B(T("+ Каток", "+ Wheel"), () => Add(Kind.Road)), B(T("Балансир ±", "Arm ±"), ArmToggle)));
+        Tab(T("Компоновка", "Layout"), Bar(B(T("Сетка", "Grid"), () => { VM.Grid = !VM.Grid; View.InvalidateVisual(); }), B(T("Привязка 10 мм", "Snap 10 mm"), () => { VM.Snap = !VM.Snap; Refresh(); }), B(T("К точкам", "Object snap"), () => { VM.ObjectSnap = !VM.ObjectSnap; Refresh(); }), B(T("Удалить", "Delete"), VM.Delete), B(T("Копировать", "Copy"), VM.Copy), B(T("Вставить", "Paste"), () => VM.Paste()), B(T("Зеркальная копия", "Mirror copy"), () => VM.Paste(true))));
         MoreTabs(Tab);
+        Tab(T("Борта и виды", "Sides and views"), Bar(
+            B(T("Разделить", "Split"), VM.SplitSides), B(T("Левый", "Left"), () => VM.SwitchSide(false)), B(T("Правый", "Right"), () => VM.SwitchSide(true)), B(T("Симметрия…", "Symmetry…"), ConfirmSymmetry),
+            B(T("Сбоку", "Side"), () => View.SetPlane(Plane.Side)), B(T("Сверху", "Top"), () => View.SetPlane(Plane.Top)), B(T("Спереди", "Front"), () => View.SetPlane(Plane.Front))));
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(tabs);
         var footer = new DockPanel { Background = new SolidColorBrush(Color.Parse("#144776")), Height = 28 };
@@ -136,7 +146,7 @@ public partial class Workspace : Window
         }
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
-        main = new Grid { ColumnDefinitions = new("225,4,*,4,285"), RowDefinitions = new("*,4,164") };
+        main = new Grid { ColumnDefinitions = new("238,4,*,4,290"), RowDefinitions = new("*,4,164") };
         void Pane(int x, int y, string title, Control content)
         {
             var p = new DockPanel { ClipToBounds = true };
@@ -189,53 +199,79 @@ public partial class Workspace : Window
     }
     void ResetPanels()
     {
-        main.ColumnDefinitions = new("225,4,*,4,285");
+        main.ColumnDefinitions = new("238,4,*,4,290");
         main.RowDefinitions = new("*,4,164");
     }
     void Add(Kind kind)
     {
+        View.SetPlane(Plane.Side);
+        VM.CancelTool();
         VM.Adding = kind;
         Refresh();
     }
     void ArmToggle()
     {
-        if (VM.Current is { } w)
+        if (VM.Current is not { } w)
+        {
+            status.Text = T("Выберите каток", "Select a wheel");
+            return;
+        }
+        if (w.Pivot == null)
+        {
+            View.SetPlane(Plane.Side);
+            VM.CancelTool();
+            VM.PlacingPivot = true;
+            Refresh();
+        }
+        else if (w.Spring != null)
+            status.Text = T("Сначала снимите пружину", "Remove the spring first");
+        else
             VM.Change(w with
             {
-                Spring = null,
-                Pivot = w.Pivot == null ? new(w.X - .15, w.Y) : null
+                Pivot = null
             });
-        else
-            status.Text = T("Выберите каток", "Select a wheel");
     }
     void Refresh()
     {
         var d = VM.Data;
         var m = MassProperties.Centre(d.Masses);
-        Title = "TrackEngineering   /   " + (VM.Path == null ? "Demo" : System.IO.Path.GetFileName(VM.Path)) + (VM.Dirty ? " *" : "");
-        info.Text = T("СИ   |   мм", "SI   |   mm") + (VM.Snap ? "   •   10 mm" : "");
+        Title = "TrackEngineering   /   " + (VM.Path == null ? (VM.IsDemo ? "Demo" : T("Без имени", "Untitled")) : System.IO.Path.GetFileName(VM.Path)) + (VM.Dirty ? " *" : "");
+        var sideName = d.RightWheels == null ? T("Оба борта", "Both sides") : VM.Right ? T("Правый", "Right") : T("Левый", "Left");
+        info.Text = sideName + "   |   mm" + (VM.Snap ? "   •   10 mm" : "") + (VM.ObjectSnap ? T("   •   точки", "   •   snap") : "");
         status.Text = VM.Adding == null ? T("Готово", "Ready") : T("Укажите центр на чертеже • ПКМ для отмены", "Click centre • right click to cancel");
+        if (VM.PlacingPivot)
+            status.Text = T("Укажите неподвижную ось балансира • Esc для отмены", "Click the arm pivot • Esc to cancel");
         tree.Items.Clear();
-        TreeViewItem Node(string text, Guid? id = null)
+        TreeViewItem Node(string text, Guid? id = null, bool? right = null)
         {
             var n = new TreeViewItem { Header = text, IsExpanded = true, FontSize = 13 };
-            n.Tapped += (_, e) => { VM.Selection = id; Properties(); View.InvalidateVisual(); e.Handled = true; };
+            if (id.HasValue && VM.Selected.Contains(id.Value))
+                n.FontWeight = FontWeight.Bold;
+            n.Tapped += (_, e) => { e.Handled = true; VM.SwitchSide(right ?? VM.Right, id); };
             return n;
         }
         var root = Node(T("Проект", "Project"));
         tree.Items.Add(root);
         root.Items.Add(Node(T("Корпус и массы", "Body and masses")));
-        var side = Node(T("Оба борта", "Both sides"));
-        root.Items.Add(side);
-        foreach (var w in d.Wheels)
+        void AddSide(string name, Wheel[] wheels, bool right)
         {
-            var n = Node($"{Array.IndexOf(d.Wheels, w) + 1:00}   {VM.Lang.WheelName((int)w.Kind)}", w.Id);
-            side.Items.Add(n);
-            if (w.Pivot != null)
-                n.Items.Add(Node(T("Балансир", "Arm"), w.Id));
+            var side = Node(name, null, right);
+            root.Items.Add(side);
+            foreach (var (index, w) in wheels.Index())
+            {
+                var n = Node($"{index + 1:00}   {VM.Lang.WheelName((int)w.Kind)}", w.Id, right);
+                side.Items.Add(n);
+                if (w.Pivot != null)
+                    n.Items.Add(Node(T("Балансир", "Arm"), w.Id, right));
+            }
         }
+        AddSide(d.RightWheels == null ? T("Оба борта", "Both sides") : T("Левый борт", "Left side"), d.Wheels, false);
+        if (d.RightWheels != null)
+            AddSide(T("Правый борт", "Right side"), d.RightWheels, true);
         output.Children.Clear();
         output.Children.Add(Label($"Σ m   {m.Kg:F2} kg       |       Xc   {m.X * 1000:F3} mm       Yc   {m.Y * 1000:F3} mm       Zc   {m.Z * 1000:F3} mm"));
+        if (d.Wheels.Length == 0 && d.RightWheels == null)
+            output.Children.Add(Label(T("Добавьте каток на вкладке «Главная», затем задайте точные размеры в свойствах.", "Use + Wheel on Home, then enter exact dimensions in Properties.")));
         Results();
         Properties();
         View.InvalidateVisual();

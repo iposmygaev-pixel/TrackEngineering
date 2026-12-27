@@ -3,89 +3,197 @@ namespace TrackEngineering;
 
 public class Editor : ObservableObject
 {
-    readonly Stack<Model> undo = new(), redo = new();
-    public Model Data { get; private set; } = Model.Demo();
-    public Model? Saved
+    readonly Stack<Snapshot> undo = new(), redo = new();
+    readonly record struct Snapshot(Model Model, bool Right, Guid[] Selected);
+    readonly List<Guid> selection = [];
+    Wheel[] clipboard = [];
+    public Model Data
     {
         get; private set;
     }
+    Model saved;
     public string? Path
     {
         get; private set;
     }
-    public Guid? Selection;
-    public Wheel? Current => Data.Wheels.FirstOrDefault(w => w.Id == Selection);
-    public bool Snap, Grid = true;
-    public Kind? Adding;
-    public Language Lang = new();
-    public bool Dirty => Saved != Data;
-    public Editor()
+    public bool IsDemo
     {
-        Saved = Data;
-        Selection = Data.Wheels[0].Id;
+        get; private set;
     }
-    public void Refresh() => OnPropertyChanged(nameof(Data));
-    public void Apply(Model next)
+    public bool Right
     {
-        next.Validate();
-        undo.Push(Data);
-        redo.Clear();
-        Data = next;
+        get; private set;
+    }
+    public Wheel[] Wheels => Right ? Data.RightWheels! : Data.Wheels;
+    public IReadOnlyList<Guid> Selected => selection;
+    public Guid? Selection
+    {
+        get => selection.Count == 0 ? null : selection[^1];
+        set
+        {
+            selection.Clear();
+            if (value.HasValue)
+                selection.Add(value.Value);
+        }
+    }
+    public Wheel? Current => Wheels.FirstOrDefault(w => w.Id == Selection);
+    public bool Snap, Grid = true, ObjectSnap;
+    public Kind? Adding;
+    public bool PlacingPivot;
+    public Language Lang = new();
+    public bool Dirty => saved != Data;
+    public Editor(bool demo = true)
+    {
+        IsDemo = demo;
+        saved = Data = demo ? Model.Demo() : Model.NewLayout();
+        Selection = Wheels.FirstOrDefault()?.Id;
+    }
+    public static Editor Start(string[] args) => new(demo: !args.Contains("--new"));
+    public void Refresh() => OnPropertyChanged(nameof(Data));
+    Snapshot Capture() => new(Data, Right, selection.ToArray());
+    void Restore(Snapshot state)
+    {
+        Data = state.Model;
+        Right = state.Right;
+        selection.Clear();
+        selection.AddRange(state.Selected);
+        CancelTool();
         Refresh();
     }
-    public void Change(Wheel w)
+    public void CancelTool()
     {
-        var old = Data.Wheels.Single(x => x.Id == w.Id);
-        if ((old.LockX && old.X != w.X) || (old.LockY && old.Y != w.Y))
-            throw new InvalidOperationException("🔒");
-        if (old != w)
-            Apply(Data with
-            {
-                Wheels = Data.Wheels.Select(x => x.Id == w.Id ? w : x).ToArray()
-            });
+        Adding = null;
+        PlacingPivot = false;
+    }
+    public void Select(IEnumerable<Guid> ids, bool toggle = false)
+    {
+        var next = ids.ToArray();
+        if (!toggle)
+            selection.Clear();
+        foreach (var id in next)
+            if (!selection.Remove(id))
+                selection.Add(id);
+        CancelTool();
+        Refresh();
+    }
+    public void SwitchSide(bool right, Guid? id = null)
+    {
+        Right = right && Data.RightWheels != null;
+        Selection = id;
+        CancelTool();
+        Refresh();
+    }
+    public void SplitSides()
+    {
+        if (Data.RightWheels != null)
+            return;
+        Apply(Data with
+        {
+            RightWheels = Data.Wheels.Select(w => w with { Id = Guid.NewGuid() }).ToArray()
+        });
+    }
+    public void MakeSymmetric()
+    {
+        if (Data.RightWheels == null)
+            return;
+        Commit(new(Data with
+        {
+            Wheels = Wheels,
+            RightWheels = null
+        }, false, selection.ToArray()));
+    }
+    public void Apply(Model next) => Commit(new(next, Right, selection.ToArray()));
+    void Commit(Snapshot next)
+    {
+        next.Model.Validate();
+        undo.Push(Capture());
+        redo.Clear();
+        Restore(next);
+    }
+    void Replace(Wheel[] next, params Guid[] selected)
+    {
+        var model = Right ? Data with
+        {
+            RightWheels = next
+        } : Data with
+        {
+            Wheels = next
+        };
+        Commit(new(model, Right, selected));
+    }
+    public void Change(Wheel wheel) => ChangeMany([wheel]);
+    public void ChangeMany(Wheel[] changes)
+    {
+        foreach (var wheel in changes)
+        {
+            var old = Wheels.Single(x => x.Id == wheel.Id);
+            if ((old.LockX && old.X != wheel.X) || (old.LockY && old.Y != wheel.Y))
+                throw new InvalidOperationException(Lang.T("Координата закреплена", "Coordinate locked"));
+        }
+        var result = Wheels.Select(w => changes.FirstOrDefault(c => c.Id == w.Id) ?? w).ToArray();
+        if (!Wheels.SequenceEqual(result))
+            Replace(result, selection.ToArray());
     }
     public void Add(Kind kind, double x, double y)
     {
         var w = new Wheel(Guid.NewGuid(), kind, x, y, .1);
-        Selection = w.Id;
-        Adding = null;
-        Apply(Data with
-        {
-            Wheels = [.. Data.Wheels, w]
-        });
+        Replace([.. Wheels, w], w.Id);
     }
     public void Delete()
     {
-        if (Current is { LockX: false, LockY: false })
-            Apply(Data with
+        if (selection.Count == 0)
+            return;
+        if (Wheels.Any(w => selection.Contains(w.Id) && (w.LockX || w.LockY)))
+            throw new InvalidOperationException(Lang.T("Снимите фиксацию перед удалением", "Unlock before deleting"));
+        Replace(Wheels.Where(w => !selection.Contains(w.Id)).ToArray());
+    }
+    public void Copy() => clipboard = Wheels.Where(w => selection.Contains(w.Id)).ToArray();
+    public void Paste(bool mirror = false)
+    {
+        var original = mirror ? Wheels.Where(w => selection.Contains(w.Id)).ToArray() : clipboard;
+        if (original.Length == 0)
+            return;
+        double X(double x) => mirror ? 2 * Data.Body.X + Data.Body.Length - x : x + .05;
+        var added = original.Select(w => w with
+        {
+            Id = Guid.NewGuid(),
+            X = X(w.X),
+            Pivot = w.Pivot is { } a ? a with
             {
-                Wheels = Data.Wheels.Where(w => w.Id != Selection).ToArray()
-            });
+                X = X(a.X),
+                Min = mirror ? Math.PI - a.Max : a.Min,
+                Max = mirror ? Math.PI - a.Min : a.Max
+            } : null,
+            Spring = w.Spring is { } s ? s with
+            {
+                X = X(s.X)
+            } : null
+        }).ToArray();
+        Replace([.. Wheels, .. added], added.Select(w => w.Id).ToArray());
     }
     public void Undo(bool forward = false)
     {
         var src = forward ? redo : undo;
-        if (!src.TryPop(out var m))
+        if (!src.TryPop(out var previous))
             return;
-        (forward ? undo : redo).Push(Data);
-        Data = m;
-        Refresh();
+        (forward ? undo : redo).Push(Capture());
+        Restore(previous);
     }
-    public void Open(string? path)
+    public void New() => Load(Model.NewLayout(), null, false);
+    public void Open(string? path) => Load(path == null ? Model.Demo() : Projects.Read(path), path, path == null);
+    void Load(Model model, string? path, bool demo)
     {
-        Data = path == null ? Model.Demo() : Projects.Read(path);
         Path = path;
-        Saved = Data;
-        Selection = Data.Wheels.FirstOrDefault()?.Id;
-        Adding = null;
+        IsDemo = demo;
+        saved = model;
         undo.Clear();
         redo.Clear();
-        Refresh();
+        Restore(new(model, false, model.Wheels.Take(1).Select(w => w.Id).ToArray()));
     }
     public void Save(string path)
     {
         Projects.Save(path, Data);
-        Saved = Data;
+        saved = Data;
         Path = path;
         Refresh();
     }

@@ -21,7 +21,19 @@ public static class Projects
         Require(root.GetProperty("Requirements"), "Up", "Down", "Safety", "Side", "Speed", "Acceleration", "Wall", "Gap", "WorkMin", "WorkMax");
         foreach (var part in root.GetProperty("Masses").EnumerateArray())
             Require(part, "X", "Y", "Z", "Kg");
-        foreach (var wheel in root.GetProperty("Wheels").EnumerateArray())
+        var version = root.GetProperty("Version").GetInt32();
+        if (version is not (1 or 2))
+            throw new InvalidDataException($"Version {version}");
+        if (version == 2)
+            Require(root, "RightWheels");
+        IEnumerable<JsonElement> wheels = root.GetProperty("Wheels").EnumerateArray();
+        if (root.TryGetProperty("RightWheels", out var right) && right.ValueKind != JsonValueKind.Null)
+        {
+            if (version == 1)
+                throw new InvalidDataException("RightWheels");
+            wheels = wheels.Concat(right.EnumerateArray());
+        }
+        foreach (var wheel in wheels)
         {
             Require(wheel, "Id", "Kind", "X", "Y", "Radius", "K", "Width", "LockX", "LockY");
             if (wheel.TryGetProperty("Pivot", out var pivot) && pivot.ValueKind != JsonValueKind.Null)
@@ -30,6 +42,11 @@ public static class Projects
                 Require(coil, "X", "Y", "Distance", "Free", "Rate", "Minimum", "Tension");
         }
         var m = root.Deserialize<Model>() ?? throw new InvalidDataException();
+        if (m.Version == 1)
+            m = m with
+            {
+                Version = 2
+            };
         m.Validate();
         return m;
     }

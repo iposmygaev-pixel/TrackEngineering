@@ -3,3 +3,9 @@ obj/
 .vs/
 *.bak
 *.user
+.idea/
+*.sln.DotSettings.user
+*.suo
+.DS_Store
+TestResults/
+artifacts/

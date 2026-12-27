@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "TrackEngineering.Editor": {
+      "commandName": "Project",
+      "commandLineArgs": "--new"
+    },
+    "TrackEngineering.Demo": {
+      "commandName": "Project",
+      "commandLineArgs": "--demo"
+    }
+  }
+}

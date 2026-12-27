@@ -43,6 +43,11 @@ public partial class Workspace
             }
             if (!check)
                 return;
+            if (d.RightWheels != null)
+            {
+                output.Children.Add(Label(T("Линейная поверка доступна только для симметричных бортов", "Linear check requires symmetric sides")));
+                return;
+            }
             if (d.Wheels.Any(w => w.Spring != null))
                 output.Children.Add(Label(T("Поверка использует заданные k, без влияния пружин", "Check uses specified k only, coils excluded")));
             var result = Study.Check(d, new(angle.SI(Unit.Degree), acceleration));
@@ -53,8 +58,8 @@ public partial class Workspace
             output.Children.Add(Label(string.Join("          ", s.Forces.Select((f, i) => $"P{i + 1}   {f:F2} N"))));
             output.Children.Add(Label(T("Опрокидывание вперёд / назад", "Forward / rear tipping") + $"   {result.FrontAngle.In(Unit.Degree):F2}° / {result.RearAngle.In(Unit.Degree):F2}°     ΔF = {s.ForceResidual:E2} N     ΔM = {s.MomentResidual:E2} N·m     n = {s.Iterations}"));
             if (trace)
-            foreach (var step in s.Trace)
-                output.Children.Add(Label($"{step.Formula}      {step.Inputs}      →   {step.Result:G9} {step.Unit}     {step.Source}"));
+                foreach (var step in s.Trace)
+                    output.Children.Add(Label($"{step.Formula}      {step.Inputs}      →   {step.Result:G9} {step.Unit}     {step.Source}"));
         }
         catch (Exception e) { output.Children.Add(Label(T("Расчёт не выполнен • ", "No result • ") + e.Message)); }
     }

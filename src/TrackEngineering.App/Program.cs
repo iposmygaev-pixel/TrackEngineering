@@ -15,7 +15,7 @@ public class Program : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new Workspace();
+            desktop.MainWindow = new Workspace(Editor.Start(desktop.Args ?? []));
         base.OnFrameworkInitializationCompleted();
     }
 }

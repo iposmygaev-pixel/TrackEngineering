@@ -48,7 +48,7 @@ public partial class Workspace
 {
     partial void MoreTabs(Action<string, Control> tab)
     {
-        tab(T("Гусеница", "Track"), Bar(B(T("+ Ведущее", "+ Drive"), () => Add(Kind.Drive)), B(T("+ Направляющее", "+ Idler"), () => Add(Kind.Idler)), B(T("+ Поддерживающий", "+ Return"), () => Add(Kind.Return)), B(T("Параметры", "Parameters"), () => { VM.Selection = null; Properties(); })));
+        tab(T("Гусеница", "Track"), Bar(B(T("+ Ведущее", "+ Drive"), () => Add(Kind.Drive)), B(T("+ Направляющее", "+ Idler"), () => Add(Kind.Idler)), B(T("+ Поддерживающий", "+ Return"), () => Add(Kind.Return)), B(T("Параметры", "Parameters"), () => { VM.Select([]); })));
         SolverTabs(tab);
     }
     partial void SolverTabs(Action<string, Control> tab);
@@ -92,7 +92,7 @@ public partial class Workspace
     partial void Results()
     {
         var d = VM.Data;
-        var ws = d.Wheels;
+        var ws = VM.Wheels;
         var b = d.Belt;
         var path = Envelope.Wrap(ws, b.Cord);
         if (path.Length > 0)
