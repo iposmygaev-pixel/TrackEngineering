@@ -27,6 +27,38 @@ public class TravelTest
     }
 
     [Fact]
+    public void RotaryExampleRoundTripAndMirror()
+    {
+        var vm = new Editor();
+        vm.Apply(Projects.Read(Path.Combine(AppContext.BaseDirectory, "Rotary.trackproj")));
+        var idler = vm.Wheels.Single(x => x.Kind == Kind.Idler);
+        var guide = idler.Rotary!;
+        vm.Select([idler.Id]);
+        var travel = new IdlerTravel(vm.Wheels, idler.Id, vm.Data.Belt.Cord);
+        var solution = Assert.Single(travel.Solve(vm.Data.Belt.Nominal!.Value).Solutions);
+        var moved = travel.At(solution.Position);
+        Assert.Equal(-85.804475720686, moved.Rotary!.Angle.In(Unit.Degree), 7);
+        Assert.Equal(guide.Axis(idler).X, moved.Rotary.Axis(moved).X, 12);
+        Assert.Throws<InvalidDataException>(() => vm.Change(idler with { Rotary = guide with { Max = -2 } }));
+        Assert.Throws<InvalidDataException>(() => vm.Change(idler with { Guide = new(-.1, .1, 0) }));
+        vm.Change(moved);
+        var path = Path.GetTempFileName();
+        try
+        {
+            Projects.Save(path, vm.Data, false);
+            var d = Projects.Read(path);
+            Assert.Equal(moved, d.Wheels.Single(x => x.Id == idler.Id));
+            Assert.Equal(3.6, Envelope.Wrap(d.Wheels, d.Belt.Cord).Sum(x => x.Length), 8);
+            vm.Paste(true);
+            var mirror = vm.Current!.Rotary!;
+            Assert.Equal(Math.PI - moved.Rotary.Angle, mirror.Angle, 12);
+            Assert.Equal(Math.PI - guide.Max, mirror.Min, 12);
+            Assert.Equal(Math.PI - guide.Min, mirror.Max, 12);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void GuideAndOffsetRoundTripAndMirror()
     {
         var vm = new Editor();
@@ -97,6 +129,32 @@ public class TravelTest
             Find<TabControl>().Single().SelectedIndex = 2;
             Frame();
             Press("Натяжитель");
+            Press("Добавить дуговой натяжитель");
+            var rotaryData = vm.Data;
+            Assert.NotNull(vm.Current!.Rotary);
+            var degrees = Find<TextBox>().Single(x => x.Name == "TravelDegrees");
+            degrees.Focus();
+            degrees.SelectAll();
+            w.KeyTextInput("-120");
+            Frame();
+            Assert.Equal(-120, Find<Slider>().Single(x => x.Name == "TravelSlider").Value, 10);
+            degrees.SelectAll();
+            w.KeyTextInput("-120,001");
+            Frame();
+            Assert.False(Find<Button>().Single(b => b.Content as string == "Применить ход").IsEnabled);
+            degrees.SelectAll();
+            w.KeyTextInput("-88,25");
+            Frame();
+            Assert.Equal(-88.25, Find<Slider>().Single(x => x.Name == "TravelSlider").Value, 10);
+            Press("Показать θ");
+            Snap("rotary");
+            Assert.Same(rotaryData, vm.Data);
+            Press("Применить ход");
+            Assert.Equal(3.6, Envelope.Wrap(vm.Wheels, vm.Data.Belt.Cord).Sum(x => x.Length), 8);
+            Assert.Equal(.46, vm.Current!.Rotary!.Axis(vm.Current).Y, 10);
+            vm.Undo();
+            vm.Undo();
+            Frame();
             Press("Добавить направляющую");
             var before = vm.Data;
             Assert.NotNull(vm.Current!.Guide);

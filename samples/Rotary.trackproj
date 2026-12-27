@@ -1,0 +1,200 @@
+{
+  "Body": {
+    "X": -0.3,
+    "Length": 1.6,
+    "Width": 1.15,
+    "Height": 0.43,
+    "Clearance": 0.19,
+    "Mounts": 0.6
+  },
+  "Belt": {
+    "Gauge": 0.88,
+    "Width": 0.25,
+    "Pitch": 0.05,
+    "Teeth": 10,
+    "Links": 72,
+    "Cord": 0.008,
+    "Thickness": 0.016
+  },
+  "Masses": [
+    {
+      "Kg": 500,
+      "X": 0.45,
+      "Y": 0.35,
+      "Z": 0
+    },
+    {
+      "Kg": 300,
+      "X": 0.45,
+      "Y": 0.7,
+      "Z": 0
+    }
+  ],
+  "Wheels": [
+    {
+      "Id": "606a9a6d-fdc9-4367-bc4e-b78218f6d120",
+      "Kind": 0,
+      "X": 0,
+      "Y": 0.136,
+      "Radius": 0.12,
+      "K": 80000,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": {
+        "X": -0.14095389311788625,
+        "Y": 0.1873030214988503,
+        "Min": -0.6981317007977318,
+        "Max": 0
+      },
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    },
+    {
+      "Id": "b05293fb-0beb-4dc7-9fdb-5c960e5de0d8",
+      "Kind": 0,
+      "X": 0.333333333,
+      "Y": 0.136,
+      "Radius": 0.12,
+      "K": 60000,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": {
+        "X": 0.19237943988211376,
+        "Y": 0.1873030214988503,
+        "Min": -0.6981317007977318,
+        "Max": 0
+      },
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    },
+    {
+      "Id": "c388bd4c-ec1b-475f-81bd-162729e456c9",
+      "Kind": 0,
+      "X": 0.666666667,
+      "Y": 0.136,
+      "Radius": 0.12,
+      "K": 60000,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": {
+        "X": 0.5257127738821137,
+        "Y": 0.1873030214988503,
+        "Min": -0.6981317007977318,
+        "Max": 0
+      },
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    },
+    {
+      "Id": "bcbf8209-4b00-4768-8739-a55cd2426e17",
+      "Kind": 0,
+      "X": 1,
+      "Y": 0.136,
+      "Radius": 0.12,
+      "K": 80000,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": {
+        "X": 0.8590461068821138,
+        "Y": 0.1873030214988503,
+        "Min": -0.6981317007977318,
+        "Max": 0
+      },
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    },
+    {
+      "Id": "a7c89218-e1ce-40dd-93b7-047ef723715c",
+      "Kind": 1,
+      "X": -0.2,
+      "Y": 0.31,
+      "Radius": 0.08,
+      "K": 0,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": null,
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    },
+    {
+      "Id": "35dacfc9-1a7e-4474-b135-d179c151781f",
+      "Kind": 2,
+      "X": 1.2,
+      "Y": 0.31,
+      "Radius": 0.095,
+      "K": 0,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": null,
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0,
+      "Rotary": {
+        "Radius": 0.15,
+        "Min": -2.0943951023931953,
+        "Max": -1.0471975511965976,
+        "Angle": -1.5707963267948966
+      }
+    },
+    {
+      "Id": "b5700a78-8163-459f-a141-11c09399a2ce",
+      "Kind": 3,
+      "X": 0.5,
+      "Y": 0.34,
+      "Radius": 0.05,
+      "K": 0,
+      "LockX": false,
+      "LockY": false,
+      "Pivot": null,
+      "Width": 0.08,
+      "Kg": null,
+      "Inertia": null,
+      "Material": "\u2014",
+      "OffsetZ": 0
+    }
+  ],
+  "Requirements": {
+    "Speed": 3.888888888888889,
+    "WorkMin": 2.7777777777777777,
+    "WorkMax": 3.333333333333333,
+    "Acceleration": 2,
+    "Up": 0.6108652381980153,
+    "Down": 0.5235987755982988,
+    "Side": 0.3490658503988659,
+    "Wall": 0.2,
+    "Gap": 0.2,
+    "Safety": 1.5
+  },
+  "Version": 3,
+  "Kernel": "0.4",
+  "RightWheels": null,
+  "Brief": {
+    "Values": {},
+    "Sources": {},
+    "Loadings": [],
+    "UnsprungKg": null
+  },
+  "Outline": null,
+  "Dimensions": [],
+  "Datum": {
+    "X": 0,
+    "Y": 0
+  }
+}

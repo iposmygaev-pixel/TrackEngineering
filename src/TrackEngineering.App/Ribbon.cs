@@ -127,7 +127,7 @@ public partial class Workspace
             Tool("redo", T("Повторить", "Redo"), () => VM.Undo(true), "Ctrl/⌘ Shift Z", enabled: () => VM.CanRedo), Divide(),
             Tool("cursor", T("Выбор", "Select"), CancelCommand, T("Закончить команду • Esc", "End command • Esc"), () => !HasTool),
             Tool("addWheel", T("+ Каток", "+ Wheel"), () => Add(Kind.Road), T("Укажите центр катка на виде сбоку", "Pick a wheel centre in side view"), () => VM.Adding == Kind.Road),
-            Tool("arm", T("Балансир", "Arm"), EditArm, T("Выберите каток, затем укажите ось или измените балансир", "Pick a wheel, then place or edit its arm"), () => VM.PlacingPivot || onArm, () => VM.Current is { Guide: null }),
+            Tool("arm", T("Балансир", "Arm"), EditArm, T("Выберите каток, затем укажите ось или измените балансир", "Pick a wheel, then place or edit its arm"), () => VM.PlacingPivot || onArm, () => VM.Current is { HasGuide: false }),
             Tool("outline", T("Корпус", "Body"), () => Navigate(Section.Body)), Divide(),
             Tool("list", T("Задание", "Brief"), ShowBrief),
             Tool("calc", T("Поверка", "Check"), StartCheck), Divide(),

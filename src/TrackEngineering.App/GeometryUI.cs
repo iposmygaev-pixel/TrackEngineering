@@ -71,7 +71,7 @@ public partial class Viewport
         }
         if (vm.Current is { Pivot: not null } w && ShowArmPath)
         {
-            var l = Lever.From(w);
+            var l = Lever.From(wheels.First(t => t.Id == w.Id));
             Point A(int j) => P(l.At(l.Axis.Min + (l.Axis.Max - l.Axis.Min) * j / 32));
             var center = preview == null ? Screen(w.X, w.Y) : Screen(preview.X, preview.Y);
             var pathPen = new Pen(ColorOf(Dark ? "#FFB565" : "#B8520B"), 1.5);
@@ -110,7 +110,7 @@ public partial class Workspace
         {
             var a = Lever.From(w);
             GroupTitle(T("Кинематика", "Kinematics"));
-            ValueRow(T("Длина рычага", "Arm length"), $"{a.Length * 1000:F2} {Mm}");
+            Field(T("Длина рычага", "Arm length"), a.Length, x => VM.Change(ArmMotion.Resize(w, x)), locked: w.LockX || w.LockY);
             var angleText = Caption("", Blue, 13, true);
             void Show(double t) => angleText.Text = T("Угол", "Angle") + $"   {t.In(Unit.Degree):0.00####}°     ΔY  {(a.At(t).Y - w.Y) * 1000:+0.00;-0.00;0} {Mm}";
             Show(a.Angle);
@@ -155,6 +155,10 @@ public partial class Workspace
                 apply.Margin = new(10, 4);
                 fields.Children.Add(apply);
             }
+            else if (w.LockX || w.LockY)
+                Hint(T("Для поворота и изменения длины снимите фиксацию X и Y.", "Unlock X and Y to rotate or resize."));
+            else
+                Hint(T("Проверьте текущий угол и пределы хода.", "Check the current angle and travel limits."));
         }
     }
     partial void BeltFields()

@@ -61,7 +61,12 @@ internal sealed class RangeInput : Grid
                 return;
             var text = input.Text?.Trim().Replace(',', '.').Replace('−', '-');
             var valid = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                && value >= min && value <= max;
+                && double.IsFinite(value)
+                // A round trip through radians can shift an exact endpoint by a few ULPs.
+                && value >= Math.BitDecrement(Math.BitDecrement(min))
+                && value <= Math.BitIncrement(Math.BitIncrement(max));
+            if (valid)
+                value = Math.Clamp(value, min, max);
             if (valid)
                 input.ClearValue(TextBox.ForegroundProperty);
             else

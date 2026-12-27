@@ -16,9 +16,20 @@ public record LinearGuide(double Min, double Max, double Direction, double Posit
     public bool Valid => double.IsFinite(Direction) && double.IsFinite(Min) && double.IsFinite(Max)
         && Min < Max && Min <= Position && Position <= Max;
 }
-public record Wheel(Guid Id, Kind Kind, double X, double Y, double Radius, double K = 0,
-    bool LockX = false, bool LockY = false, Arm? Pivot = null, double Width = .08, double? Kg = null, double? Inertia = null, string Material = "—", Coil? Spring = null, double OffsetZ = 0, LinearGuide? Guide = null)
+// Absolute angle from +X. Pivot is implicit in the current centre, angle and radius.
+public record RotaryGuide(double Radius, double Min, double Max, double Angle)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Valid => double.IsFinite(Radius) && Radius > 0 && double.IsFinite(Min) && double.IsFinite(Max)
+        && double.IsFinite(Min * Radius) && double.IsFinite(Max * Radius)
+        && Min < Max && Max - Min <= Math.Tau && Min <= Angle && Angle <= Max;
+    public XY Axis(Wheel w) => new(w.X - Radius * Math.Cos(Angle), w.Y - Radius * Math.Sin(Angle));
+}
+public record Wheel(Guid Id, Kind Kind, double X, double Y, double Radius, double K = 0,
+    bool LockX = false, bool LockY = false, Arm? Pivot = null, double Width = .08, double? Kg = null, double? Inertia = null, string Material = "—", Coil? Spring = null, double OffsetZ = 0, LinearGuide? Guide = null, RotaryGuide? Rotary = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasGuide => Guide != null || Rotary != null;
     public Wheel Move(double x, double y) => this with { X = LockX ? X : x, Y = LockY ? Y : y };
 }
 public record Body(double X = -.3, double Length = 1.6, double Width = 1.15, double Height = .43, double Clearance = .19, double Mounts = .6);
@@ -61,7 +72,8 @@ public record Model(Body Body, Belt Belt, Mass[] Masses, Wheel[] Wheels, Require
         if (Version != 3 || Body is null || Belt is null || Requirements is null || Masses is not { Length: > 0 }
            || Wheels is null || Wheels.Length > 256 || Masses.Any(m => m is null || m.Kg < 0) || !(Masses.Sum(m => m.Kg) > 0)
            || RightWheels is { Length: > 256 } || Wheels.Concat(RightWheels ?? []).Any(w => w is null || w.Id == Guid.Empty || !Enum.IsDefined(w.Kind) || w.Radius <= 0 || w.Width <= 0 || !double.IsFinite(w.OffsetZ) || w.K < 0 || w.Kg < 0 || w.Inertia < 0
-               || w.Guide != null && (!w.Guide.Valid || w.Pivot != null || w.Kind != Kind.Idler)
+               || w.HasGuide && (w.Pivot != null || w.Kind != Kind.Idler || w.Guide != null && w.Rotary != null)
+               || w.Guide is { Valid: false } || w.Rotary is { Valid: false }
                || w.Spring != null && (w.Pivot == null || !w.Spring.Valid) || w.Pivot is { } p && (p.Min > p.Max || p.X == w.X && p.Y == w.Y))
            || Wheels.Concat(RightWheels ?? []).DistinctBy(w => w.Id).Count() != Wheels.Length + (RightWheels?.Length ?? 0)
            || Body.Mounts <= 0 || Requirements.Safety <= 0 || Requirements.Up < 0 || Requirements.Down < 0

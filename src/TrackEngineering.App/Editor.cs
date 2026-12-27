@@ -175,6 +175,12 @@ public partial class Editor : ObservableObject
         {
             Id = Guid.NewGuid(),
             X = X(w.X),
+            Rotary = mirror && w.Rotary is { } rotary ? rotary with
+            {
+                Min = Math.PI - rotary.Max,
+                Max = Math.PI - rotary.Min,
+                Angle = Math.PI - rotary.Angle
+            } : w.Rotary,
             Guide = mirror && w.Guide is { } guide ? guide with
             {
                 Direction = Math.PI - guide.Direction

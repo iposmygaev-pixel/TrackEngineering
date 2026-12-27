@@ -40,6 +40,8 @@ public static class Projects
             Require(wheel, "Id", "Kind", "X", "Y", "Radius", "K", "Width", "LockX", "LockY");
             if (wheel.TryGetProperty("Pivot", out var pivot) && pivot.ValueKind != JsonValueKind.Null)
                 Require(pivot, "X", "Y", "Min", "Max");
+            if (wheel.TryGetProperty("Rotary", out var rotary) && rotary.ValueKind != JsonValueKind.Null)
+                Require(rotary, "Min", "Max", "Radius", "Angle");
             if (wheel.TryGetProperty("Guide", out var guide) && guide.ValueKind != JsonValueKind.Null)
                 Require(guide, "Min", "Max", "Direction", "Position");
             if (wheel.TryGetProperty("Spring", out var coil) && coil.ValueKind != JsonValueKind.Null)

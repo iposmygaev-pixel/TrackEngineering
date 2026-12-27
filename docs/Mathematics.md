@@ -11,3 +11,4 @@
 - [Зазоры колёс в пространстве и на всём ходе](Mathematics/Clearance.md)
 - [Ход линейного натяжителя](Mathematics/Idler.md)
 - [Касание и зазор до ленты](Mathematics/TrackContact.md)
+- [Дуговой натяжитель и поиск положений по длине корда](Mathematics/Rotary.md)

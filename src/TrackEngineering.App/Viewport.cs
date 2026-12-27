@@ -36,6 +36,11 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         Fit();
         vm.Refresh();
     }
+    internal ArmMode ArmDrag
+    {
+        get; set;
+    }
+    ArmMode dragging;
     Wheel? drag, preview;
     public void PreviewWheel(Wheel? w)
     {
@@ -169,6 +174,9 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 if (joint != null)
                 {
                     PivotSelected(joint);
+                    dragging = ArmMode.Pivot;
+                    drag = joint;
+                    Capture(e);
                     return;
                 }
             }
@@ -185,6 +193,7 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
                 }
                 if (!vm.Selected.Contains(hit.Id))
                     vm.Select([hit.Id]);
+                dragging = ShowArmPath && vm.Selected.Count == 1 && hit.Pivot != null ? ArmDrag : ArmMode.Free;
                 drag = hit;
             }
             Capture(e);
@@ -229,13 +238,27 @@ public partial class Viewport(Editor vm, Action<string> status) : Control
         else if (drag is { } w)
         {
             var v = (p - start) / scale;
-            var q = Snap(new(w.X + v.X, w.Y - v.Y), true);
+            var pivot = dragging == ArmMode.Pivot ? w.Pivot : null;
+            var x = pivot?.X ?? w.X;
+            var y = pivot?.Y ?? w.Y;
+            var q = Snap(new(x + v.X, y - v.Y), true);
             if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                q = Math.Abs(v.X) > Math.Abs(v.Y) ? new(q.X, w.Y) : new(w.X, q.Y);
-            var selected = vm.Wheels.Where(t => vm.Selected.Contains(t.Id)).ToArray();
-            var dx = selected.Any(t => t.LockX) ? 0 : q.X - w.X;
-            var dy = selected.Any(t => t.LockY) ? 0 : q.Y - w.Y;
-            group = selected.Select(t => t.Move(t.X + dx, t.Y + dy)).ToArray();
+                q = Math.Abs(v.X) > Math.Abs(v.Y) ? new(q.X, y) : new(x, q.Y);
+            if (w.Pivot != null && vm.Selected.Count == 1)
+            {
+                var next = ((Vector)(p - start)).Length < 2 ? w : ArmMotion.Move(w, dragging, q.X, q.Y);
+                group = [next];
+                var l = Lever.From(next);
+                status($"{l.Length * 1000:F2} " + vm.Lang.T("мм", "mm") +
+                    $"    θ {l.Angle.In(Unit.Degree):F2}°    ΔX {(next.X - w.X) * 1000:F2}    ΔY {(next.Y - w.Y) * 1000:F2}");
+            }
+            else
+            {
+                var selected = vm.Wheels.Where(t => vm.Selected.Contains(t.Id)).ToArray();
+                var dx = selected.Any(t => t.LockX) ? 0 : q.X - w.X;
+                var dy = selected.Any(t => t.LockY) ? 0 : q.Y - w.Y;
+                group = selected.Select(t => t.Move(t.X + dx, t.Y + dy)).ToArray();
+            }
             preview = group.First(t => t.Id == w.Id);
         }
         else

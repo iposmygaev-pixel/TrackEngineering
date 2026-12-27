@@ -49,6 +49,38 @@ public class EditorTest
             w.MouseDown(joint, MouseButton.Left);
             w.MouseUp(joint, MouseButton.Left);
             Snapshot("arm");
+            void Drag(Point from, Vector delta)
+            {
+                w.MouseDown(from, MouseButton.Left);
+                w.MouseMove(from + delta, RawInputModifiers.LeftMouseButton);
+                Assert.Same(initial, w.VM.Data);
+                w.MouseUp(from + delta, MouseButton.Left);
+                w.CaptureRenderedFrame()?.Dispose();
+            }
+            Drag(joint, new Vector(12, -9));
+            Assert.True(w.VM.Current!.Pivot!.Y > pivot.Y);
+            Assert.Equal(initial.Wheels[1].Y, w.VM.Current.Y);
+            w.VM.Undo();
+            w.CaptureRenderedFrame()?.Dispose();
+            var centre = w.View.TranslatePoint(w.View.Screen(initial.Wheels[1].X, initial.Wheels[1].Y), w)!.Value;
+            foreach (var mode in new[] { ArmMode.Rotate, ArmMode.Resize, ArmMode.Translate })
+            {
+                Find<ComboBox>().Single(b => b.Name == "ArmDragMode").SelectedIndex = (int)mode;
+                Drag(centre, new Vector(20, -35));
+                var lever = Lever.From(w.VM.Current!);
+                if (mode == ArmMode.Rotate)
+                    Assert.Equal(0, lever.Angle, 10);
+                if (mode == ArmMode.Resize)
+                    Assert.True(lever.Length > .15);
+                else
+                    Assert.Equal(.15, lever.Length, 10);
+                if (mode == ArmMode.Translate)
+                    Assert.True(lever.Axis.X > pivot.X);
+                else
+                    Assert.Equal(pivot, lever.Axis);
+                w.VM.Undo();
+                w.CaptureRenderedFrame()?.Dispose();
+            }
             Assert.Equal(initial.Wheels[1], w.VM.Current);
             Assert.Contains(Find<Avalonia.Controls.TextBlock>(), label => label.Text == "Неподвижная ось");
             Tap(Find<Avalonia.Controls.TextBlock>().First(t => t.Text == "Массы и центр масс"));

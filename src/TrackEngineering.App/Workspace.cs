@@ -199,7 +199,7 @@ public partial class Workspace : Window
             status.Text = T("Выберите каток", "Select a wheel");
             return;
         }
-        if (w.Guide != null)
+        if (w.HasGuide)
         {
             status.Text = T("Сначала снимите направляющую", "Remove the linear guide first");
             return;
@@ -234,6 +234,8 @@ public partial class Workspace : Window
         fileTitle.Text = (VM.Path == null ? (VM.IsDemo ? T("Демопроект", "Demo project") : T("Без имени", "Untitled")) : System.IO.Path.GetFileName(VM.Path)) + (VM.Dirty ? "  •" : "");
         ResolveSection();
         View.ShowArmPath = onArm;
+        if (!onArm || VM.Selected.Count != 1)
+            View.ArmDrag = ArmMode.Free;
         BuildTree();
         RenderOutput();
         Properties();

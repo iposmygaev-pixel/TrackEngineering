@@ -144,6 +144,32 @@ public partial class Workspace
                 GuideFields(w);
             else if (section == Section.Arm && w.Pivot is { } pivot)
             {
+                bool free = !w.LockX && !w.LockY;
+                if (!free && View.ArmDrag is ArmMode.Resize or ArmMode.Rotate)
+                    View.ArmDrag = ArmMode.Free;
+                var drag = new ComboBox
+                {
+                    Name = "ArmDragMode",
+                    ItemsSource = new[]
+                    {
+                        new ComboBoxItem { Content = T("Каток · свободно", "Wheel · free") },
+                        new ComboBoxItem { Content = T("Каток · поворот вокруг оси", "Wheel · rotate about pivot"), IsEnabled = free },
+                        new ComboBoxItem { Content = T("Каток · изменить длину", "Wheel · resize arm"), IsEnabled = free },
+                        new ComboBoxItem { Content = T("Перенести всю подвеску", "Move complete suspension"), IsEnabled = !w.LockX || !w.LockY }
+                    },
+                    SelectedIndex = (int)View.ArmDrag,
+                    Margin = new(10, 4),
+                    FontSize = 13,
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                ToolTip.SetTip(drag, T("Тяните за каток. За оранжевую ось можно перемещать только ось.",
+                    "Drag the wheel. Drag the orange pivot to move only the pivot."));
+                drag.SelectionChanged += (_, _) =>
+                {
+                    if (drag.SelectedIndex >= 0)
+                        View.ArmDrag = (ArmMode)drag.SelectedIndex;
+                };
+                fields.Children.Add(drag);
                 GroupTitle(T("Неподвижная ось", "Fixed pivot"));
                 Field("Xa", pivot.X - d.Datum.X, x => VM.Change(w with { Pivot = pivot with { X = x + d.Datum.X } }));
                 Field("Ya", pivot.Y - d.Datum.Y, x => VM.Change(w with { Pivot = pivot with { Y = x + d.Datum.Y } }));
@@ -175,11 +201,11 @@ public partial class Workspace
                     var arm = Lever.From(w);
                     ValueRow(T("Балансир", "Arm"), $"{arm.Length * 1000:F1} {Mm}   /   {arm.Angle.In(Unit.Degree):F1}°", Copper);
                 }
-                else if (w.Guide == null)
+                else if (!w.HasGuide)
                     fields.Children.Add(B(T("Добавить балансир", "Add arm"), ArmToggle));
                 GroupTitle(T("Конструкция", "Construction"));
                 var kind = new ComboBox { ItemsSource = Enum.GetValues<Kind>().Select(k => VM.Lang.WheelName((int)k)).ToArray(), SelectedIndex = (int)w.Kind, Margin = new(10, 4), HorizontalAlignment = HorizontalAlignment.Stretch };
-                kind.IsEnabled = w.Guide == null;
+                kind.IsEnabled = !w.HasGuide;
                 kind.SelectionChanged += (_, _) => { if (kind.SelectedIndex >= 0) Execute(() => VM.Change(w with { Kind = (Kind)kind.SelectedIndex })); };
                 fields.Children.Add(kind);
                 TextField(T("Масса", "Mass"), w.Kg?.ToString("G11"), x => VM.Change(w with { Kg = OptionalValue(x) }), T("кг", "kg"));
