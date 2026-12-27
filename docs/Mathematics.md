@@ -6,3 +6,5 @@
 - [Статика](Mathematics/Statics.md)
 - [Устойчивость](Mathematics/Stability.md)
 - [Пружина на рычаге](Mathematics/Spring.md)
+- [Контур корпуса](Mathematics/Outline.md)
+- [Линейные и угловые размеры](Mathematics/Dimensions.md)
